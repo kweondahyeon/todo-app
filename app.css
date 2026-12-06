@@ -234,7 +234,7 @@ svg { display: block; flex: none; }
 .finput { height: 52px; margin: 0 20px; display: flex; align-items: center; box-shadow: inset 0 -1px 0 rgba(var(--ink-rgb),.12); }
 .finput:focus-within { box-shadow: inset 0 -1.5px 0 var(--ink); }
 .finput input { width: 100%; font-size: 17px; }
-.intro { padding: 0 20px; margin-top: 8px; font-size: 15px; line-height: 22px; color: var(--ink); word-break: keep-all; }
+.intro { padding: 0 20px; margin-top: 8px; font-size: 15px; line-height: 22px; color: rgba(var(--ink-rgb),.5); word-break: keep-all; text-align: left; }
 .note { padding: 0 20px; font-size: 14px; line-height: 20px; color: rgba(var(--ink-rgb),.5); }
 .link { font-size: 14px; line-height: 20px; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 .links { padding: 0 20px; display: flex; gap: 20px; }
@@ -307,7 +307,7 @@ svg { display: block; flex: none; }
 
 /* 시작 화면 (로그인 전) */
 .onb { min-height: calc(var(--vvh) - var(--top) - 48px - 220px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 32px; }
-.onb-ic { width: 84px; height: 84px; border-radius: 20px; margin-bottom: 20px; }
+.onb-ic { width: 84px; height: 84px; border-radius: 19px; margin-bottom: 20px; box-shadow: 0 0 0 1px rgba(var(--ink-rgb),.08), 0 6px 20px rgba(0,0,0,.08); }
 .onb b { font-weight: 900; font-size: 28px; letter-spacing: -0.6px; }
 .onb p { margin: 12px 0 0; font-size: 15px; line-height: 22px; color: rgba(var(--ink-rgb),.5); word-break: keep-all; }
 .onb-btns { position: fixed; left: 20px; right: 20px; bottom: calc(28px + var(--bot)); display: flex; flex-direction: column; align-items: center; gap: 18px; }

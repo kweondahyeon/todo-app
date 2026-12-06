@@ -1414,7 +1414,7 @@
         return;
       }
       if (mode === "start") {
-        box.innerHTML = '<div class="onb"><img class="onb-ic" src="icons/icon-180.png" alt=""><b>Modu</b><p>이메일로 시작 시 기록이 계정에 저장돼요.<br>앱을 지우거나 폰을 바꿔도 그대로예요.</p></div>' +
+        box.innerHTML = '<div class="onb"><img class="onb-ic" src="icons/modu-180.png" alt=""><b>Modu</b><p>이메일로 시작 시 기록이 계정에 저장돼요.<br>앱을 지우거나 폰을 바꿔도 그대로예요.</p></div>' +
           '<div class="onb-btns"><button class="sbtn" id="goEmail">' + SV(20, 20, '<rect x="2.5" y="4.5" width="15" height="11" rx="2.5" ' + ST + ' stroke-width="1.6"/><path d="M3.5 6l6.5 4.8L16.5 6" ' + ST + ' stroke-width="1.6"/>') + '이메일로 시작</button><button class="link" id="goGuest">게스트로 시작</button></div>';
         setBtn(null);
         $("#goEmail", el).onclick = () => { if (!Sync.ready) { toast("지금은 로그인을 쓸 수 없어요"); return; } mode = "email"; draw(); };
