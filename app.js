@@ -11,12 +11,15 @@
     back: SV(24, 24, '<path d="M15 4.5L7.5 12l7.5 7.5" ' + ST + ' stroke-width="2.2"/>'),
     chev: SV(10, 6, '<path d="M8.9 0.9L4.9 4.9L0.9 0.9" ' + ST + ' stroke-width="1.8"/>'),
     chevR: SV(8, 14, '<path d="M1.5 1.5L6.5 7l-5 5.5" ' + ST + ' stroke-width="1.8"/>'),
-    checkOn: '<svg width="36" height="44" viewBox="0 0 36 44" fill="none" aria-hidden="true"><rect x="6" y="6" width="24" height="32" rx="8" fill="currentColor"/><path d="M23.33 18L16 25.33L12.67 22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--bg)"/></svg>',
+    // 빈 체크박스도 선으로 그려서 좌우 두께가 똑같이 보이게
+    checkOff: '<svg class="ckoff" width="33" height="44" viewBox="0 0 33 44" fill="none" aria-hidden="true"><rect x="6.75" y="8.75" width="19.5" height="26.5" rx="6.25" stroke="currentColor" stroke-width="1.5"/></svg>',
+    checkOn: '<svg width="33" height="44" viewBox="0 0 33 44" fill="none" aria-hidden="true"><rect x="6" y="8" width="21" height="28" rx="7" fill="currentColor"/><path d="M21.2 18.6L14.8 25L11.8 22" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--bg)"/></svg>',
     check20: SV(20, 20, '<path d="M15.5 6.5L8.5 13.5L5 10" ' + ST + ' stroke-width="2"/>'),
     grip: SV(20, 20, '<path d="M4 7.5h12M4 12.5h12" ' + ST + ' stroke-width="1.8"/>'),
     minus: '<span class="minus">' + SV(12, 12, '<path d="M2.5 6h7" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>') + "</span>",
     plus: SV(12, 12, '<path d="M6 1.5v9M1.5 6h9" ' + ST + ' stroke-width="1.8"/>'),
     minus12: SV(12, 12, '<path d="M1.5 6h9" ' + ST + ' stroke-width="1.8"/>'),
+    reset: SV(20, 20, '<path d="M4.68 6.27A6.5 6.5 0 1 1 3.89 12.22" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.68 2.67v3.6h3.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'),
     trash: SV(20, 20, '<path d="M3.5 5.5h13M8 5.5V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M5 5.5l.8 10.1a1.5 1.5 0 0 0 1.5 1.4h5.4a1.5 1.5 0 0 0 1.5-1.4L15 5.5M8.3 8.5v5.5M11.7 8.5v5.5" ' + ST + ' stroke-width="1.6"/>'),
     gear: SV(22, 22, '<circle cx="5" cy="11" r="1.7" fill="currentColor"/><circle cx="11" cy="11" r="1.7" fill="currentColor"/><circle cx="17" cy="11" r="1.7" fill="currentColor"/>'),
     pen: SV(12, 12, '<path d="M1.8 10.2l.5-2.2L7.9 2.4a1 1 0 0 1 1.4 0l.3.3a1 1 0 0 1 0 1.4L4 9.7z" ' + ST + ' stroke-width="1.4"/>'),
@@ -33,6 +36,7 @@
     habit: SV(20, 20, '<path d="M16.6 10A6.6 6.6 0 1 1 14.7 5.3"' + TW + '/><path d="M16.8 3.2v3.3h-3.3"' + TW + "/>"),
     record: SV(20, 20, '<path d="M2.8 9h14.4"' + TW + '/><path d="M3.4 9c.3 4.3 3 7.2 6.6 7.2s6.3-2.9 6.6-7.2"' + TW + '/><path d="M5.6 9c0-2.6 2-4.5 4.4-4.5s4.4 1.9 4.4 4.5"' + TW + "/>"),
     number: SV(20, 20, '<rect x="3" y="3" width="14" height="14" rx="4"' + TW + '/><path d="M7 8.2h6"' + TW + "/>"),
+    event: SV(20, 20, '<rect x="3" y="4.5" width="14" height="12.5" rx="4"' + TW + '/><path d="M3.4 8.8h13.2M7 2.8v3.2M13 2.8v3.2"' + TW + "/>"),
   };
   // 메모 도구 (같은 굵기·크기로 정돈)
   const TOOLS = {
@@ -98,6 +102,7 @@
     v: 2,
     cats: [
       { id: "todo", name: "할일", type: "check", fixed: true },
+      { id: uid(), name: "일정", type: "event" },
       { id: uid(), name: "습관", type: "habit" },
       { id: uid(), name: "식단", type: "record" },
       { id: uid(), name: "몸무게", type: "number" },
@@ -106,7 +111,7 @@
     rate: {},
     habit: {},
     memo: { blocks: [] },
-    flags: { habitCat: true, order1: true },
+    flags: { habitCat: true, order1: true, evCat: true, order2: true, order3: true },
   });
 
   let S = DEFAULT();
@@ -179,6 +184,38 @@
     UI.m = t.getMonth();
   }
 
+  // ---- 공휴일 (우주항공청 월력요항 기준, 2025~2028 / 그 밖의 해는 양력 공휴일만) ----
+  const HOL = (() => {
+    const o = {};
+    const add = (y, list) => list.split(",").forEach((x) => { const [md, n] = x.split(":"); o[y + "-" + md] = n; });
+    add(2025, "01-01:신정,01-27:임시공휴일,01-28:설날,01-29:설날,01-30:설날,03-01:삼일절,03-03:대체휴일,05-05:어린이날,05-06:대체휴일,06-03:대통령 선거,06-06:현충일,08-15:광복절,10-03:개천절,10-05:추석,10-06:추석,10-07:추석,10-08:대체휴일,10-09:한글날,12-25:크리스마스");
+    add(2026, "01-01:신정,02-16:설날,02-17:설날,02-18:설날,03-01:삼일절,03-02:대체휴일,05-01:노동절,05-05:어린이날,05-24:부처님오신날,05-25:대체휴일,06-03:지방선거,06-06:현충일,07-17:제헌절,08-15:광복절,08-17:대체휴일,09-24:추석,09-25:추석,09-26:추석,10-03:개천절,10-05:대체휴일,10-09:한글날,12-25:크리스마스");
+    add(2027, "01-01:신정,02-06:설날,02-07:설날,02-08:설날,02-09:대체휴일,03-01:삼일절,05-01:노동절,05-03:대체휴일,05-05:어린이날,05-13:부처님오신날,06-06:현충일,07-17:제헌절,07-19:대체휴일,08-15:광복절,08-16:대체휴일,09-14:추석,09-15:추석,09-16:추석,10-03:개천절,10-04:대체휴일,10-09:한글날,10-11:대체휴일,12-25:크리스마스,12-27:대체휴일");
+    add(2028, "01-01:신정,01-26:설날,01-27:설날,01-28:설날,03-01:삼일절,04-12:국회의원 선거,05-01:노동절,05-02:부처님오신날,05-05:어린이날,06-06:현충일,07-17:제헌절,08-15:광복절,10-02:추석,10-03:추석,10-04:추석,10-05:대체휴일,10-09:한글날,12-25:크리스마스");
+    return o;
+  })();
+  const SOLAR = { "01-01": "신정", "03-01": "삼일절", "05-05": "어린이날", "06-06": "현충일", "08-15": "광복절", "10-03": "개천절", "10-09": "한글날", "12-25": "크리스마스" };
+  function holiday(k) {
+    const y = +k.slice(0, 4);
+    if (y >= 2025 && y <= 2028) return HOL[k] || "";
+    const md = k.slice(5);
+    if (y >= 2026 && md === "05-01") return "노동절";
+    if (y >= 2026 && md === "07-17") return "제헌절";
+    return SOLAR[md] || "";
+  }
+
+  // ---- 약속: 시작 날짜 칸에 저장, 여러 날이면 끝 날짜(e)를 함께 ----
+  function evAll(cid) {
+    const b = bucket(cid), out = [];
+    Object.keys(b).forEach((k) => { if (Array.isArray(b[k])) b[k].forEach((it) => out.push({ it, s: k, e: it.e && it.e > k ? it.e : k })); });
+    return out.sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : b.e > a.e ? 1 : b.e < a.e ? -1 : 0));
+  }
+  const evOn = (cid, k) => evAll(cid).filter((x) => x.s <= k && x.e >= k);
+  const shortDate = (k) => { const d = parseKey(k); return (d.getMonth() + 1) + "." + d.getDate(); };
+  const longDate = (k) => { const d = parseKey(k); return (d.getMonth() + 1) + "월 " + d.getDate() + "일 (" + WD[d.getDay()] + ")"; };
+  const spanDays = (x) => Math.round((parseKey(x.e) - parseKey(x.s)) / 864e5) + 1;
+  const rangeLabel = (x) => (x.s === x.e ? "" : shortDate(x.s) + " – " + shortDate(x.e) + " (" + spanDays(x) + "일)");
+
   // 달 이동: 다른 달은 1일, 이번 달로 돌아오면 오늘
   function goMonth(delta) {
     const d = new Date(UI.y, UI.m + delta, 1);
@@ -250,11 +287,21 @@
       has = arr.length > 0;
       if (has) {
         const show = arr.length >= 4 ? arr.slice(0, 2) : arr;
-        inner = '<div class="pv">' + show.map((it) => '<div class="ln' + (it.d ? "" : " undone") + '"><svg width="4" height="10" viewBox="0 0 4 10" fill="none" aria-hidden="true"><path d="M1 2L1 9" stroke="currentColor" stroke-width="1.2"' + (it.d ? "" : ' opacity="0.4"') + '/></svg><i>' + esc(it.t) + "</i></div>").join("") + (arr.length >= 4 ? '<div class="more">+' + (arr.length - 2) + "</div>" : "") + "</div>";
+        inner = '<div class="pv">' + show.map((it) => '<div class="ln' + (it.d ? "" : " undone") + '"><i>' + esc(it.t) + "</i></div>").join("") + (arr.length >= 4 ? '<div class="more">+' + (arr.length - 2) + "</div>" : "") + "</div>";
       }
     } else if (c.type === "number") {
       has = b !== undefined && b !== null && b !== "";
       if (has) { inner = '<div class="val">' + esc(b) + "</div>"; cls = " numc"; }
+    } else if (c.type === "event") {
+      const hn = holiday(k);
+      if (hn) cls = " hol";
+      const evs = (UI.evIdx && UI.evIdx[k]) || [];
+      has = evs.length > 0;
+      const BAR = '<svg width="4" height="10" viewBox="0 0 4 10" fill="none" aria-hidden="true"><path d="M1 2L1 9" stroke="currentColor" stroke-width="1.2"/></svg>';
+      // 여러 날 일정은 칸마다 "이름(몇째 날)" — 이름이 길어도 (2)는 잘리지 않게 따로
+      const lines = (hn ? ['<div class="ln hl"><i class="ei"><span class="en">' + esc(hn) + "</span></i></div>"] : []).concat(
+        evs.map((x) => '<div class="ln">' + BAR + '<i class="ei"><span class="en">' + esc(x.it.t) + "</span>" + (x.s === x.e ? "" : '<span class="eno">\u00a0(' + (Math.round((parseKey(k) - parseKey(x.s)) / 864e5) + 1) + "일)</span>") + "</i></div>"));
+      if (lines.length) inner = '<div class="pv">' + (lines.length >= 4 ? lines.slice(0, 2).join("") + '<div class="more">+' + (lines.length - 2) + "</div>" : lines.join("")) + "</div>";
     } else if (c.type === "habit") {
       const list = dayHabits(c.id, k);
       if (list.length) {
@@ -274,12 +321,21 @@
     const lead = first.getDay();
     const tk = todayKey();
     const cells = [];
-    for (let i = 0; i < lead; i++) cells.push('<div class="day blank"></div>');
+    const isEv = c.type === "event";
+    let evs = [];
+    if (isEv) {
+      evs = evAll(c.id);
+      UI.evIdx = {};
+      evs.forEach((x) => { for (const d = parseKey(x.s); key(d) <= x.e; d.setDate(d.getDate() + 1)) (UI.evIdx[key(d)] = UI.evIdx[key(d)] || []).push(x); });
+    }
+    // 앞뒤 빈칸은 지난달·다음달 날짜를 흐리게 채움 (눌러서 그 달로, 꾹 눌러 이어서 약속 잡기)
+    const outCell = (dt) => cellHTML(c, key(dt), dt.getDate(), key(dt) === UI.sel, key(dt) === tk).replace('class="day', 'class="day out');
+    for (let i = lead; i > 0; i--) cells.push(outCell(new Date(UI.y, UI.m, 1 - i)));
     for (let d = 1; d <= days; d++) {
       const k = UI.y + "-" + pad2(UI.m + 1) + "-" + pad2(d);
       cells.push(cellHTML(c, k, d, k === UI.sel, k === tk));
     }
-    while (cells.length % 7) cells.push('<div class="day blank"></div>');
+    for (let n = 1; cells.length % 7; n++) cells.push(outCell(new Date(UI.y, UI.m + 1, n)));
     let html = "";
     for (let i = 0; i < cells.length; i += 7) html += '<div class="wk">' + cells.slice(i, i + 7).join("") + "</div>";
     box.innerHTML = html;
@@ -288,16 +344,20 @@
   const delbg = '<div class="delbg"><button class="delbtn" data-act="askdel" aria-label="삭제">' + IC.trash + "</button></div>";
   function rowHTML(c, it) {
     let lead = "";
-    if (c.type === "check") lead = '<button class="cb" data-act="toggle" aria-label="완료">' + (it.d ? IC.checkOn : '<div class="box"></div>') + "</button>";
+    if (c.type === "check") lead = '<button class="cb" data-act="toggle" aria-label="완료">' + (it.d ? IC.checkOn : IC.checkOff) + "</button>";
+    else if (c.type === "event") lead = '<span class="cb lnk"><i></i></span>';
     else if (c.type === "record") lead = '<button class="mdd" data-mdd aria-haspopup="listbox"><span>' + esc(it.meal || "끼니") + "</span>" + IC.chev + "</button>";
-    return '<div class="rowwrap" data-id="' + it.id + '">' + delbg + '<div class="row' + (c.type === "check" ? "" : " nocheck") + '">' + lead + '<div class="txt" data-act="edit">' + esc(it.t) + "</div></div></div>";
+    const ev = c.type === "event";
+    const x = ev && it.__s ? { s: it.__s, e: it.e && it.e > it.__s ? it.e : it.__s } : ev ? { s: UI.sel, e: it.e && it.e > UI.sel ? it.e : UI.sel } : null;
+    const side = x && x.s !== x.e ? '<span class="side">' + rangeLabel(x) + "</span>" : "";
+    return '<div class="rowwrap' + (it.__s ? " cont" : "") + '" data-id="' + it.id + '"' + (it.__s ? ' data-es="' + it.__s + '"' : "") + ">" + delbg + '<div class="row' + (c.type === "check" || ev ? "" : " nocheck") + '">' + lead + '<div class="txt" data-act="edit">' + esc(it.t) + "</div>" + side + "</div></div>";
   }
 
   function drawList() {
     const c = cat();
     const list = $("#list");
     if (!list) return;
-    list.classList.remove("rec");
+    list.classList.remove("rec", "evlist");
     if (c.type === "number") {
       const v = bucket(c.id)[UI.sel];
       const has = v !== undefined && v !== null && v !== "";
@@ -317,6 +377,14 @@
       return;
     }
     if (c.type === "habit") { drawHabitList(c, list); return; }
+    if (c.type === "event") {
+      list.classList.add("evlist");
+      // 이날 시작한 일정 + 앞에서 이어지는 여러 날 일정
+      const cont = evOn(c.id, UI.sel).filter((x) => x.s !== UI.sel).map((x) => Object.assign({}, x.it, { __s: x.s }));
+      list.innerHTML = cont.concat(items(c.id, UI.sel)).map((it) => rowHTML(c, it)).join("") +
+        '<div class="rowwrap add" data-act="add"><div class="row"><div class="cb lnk"><i></i></div><div class="txt ph">탭하여 입력</div></div></div>';
+      return;
+    }
     const arr = items(c.id, UI.sel);
     if (c.type === "record") {
       const r = rates(c.id)[UI.sel];
@@ -330,7 +398,7 @@
       return;
     }
     list.innerHTML = arr.map((it) => rowHTML(c, it)).join("") +
-      '<div class="rowwrap add" data-act="add"><div class="row"><div class="cb"><div class="box"></div></div><div class="txt ph">탭하여 입력</div></div></div>';
+      '<div class="rowwrap add" data-act="add"><div class="row"><div class="cb">' + IC.checkOff + '</div><div class="txt ph">탭하여 입력</div></div></div>';
   }
 
   function drawHabitList(c, list) {
@@ -346,7 +414,7 @@
       return;
     }
     const rows = dayHabits(c.id, UI.sel);
-    list.innerHTML = rows.map((x) => '<div class="rowwrap habit" data-hid="' + x.h.id + '"><div class="row"><button class="cb" data-act="htoggle" aria-label="완료">' + (x.done ? IC.checkOn : '<div class="box"></div>') + '</button><div class="txt" data-act="htoggle">' + esc(x.h.t) + '</div><span class="side">' + habitLabel(x.h) + "</span></div></div>").join("") +
+    list.innerHTML = rows.map((x) => '<div class="rowwrap habit" data-hid="' + x.h.id + '"><div class="row"><button class="cb" data-act="htoggle" aria-label="완료">' + (x.done ? IC.checkOn : IC.checkOff) + '</button><div class="txt" data-act="htoggle">' + esc(x.h.t) + '</div><span class="side">' + habitLabel(x.h) + "</span></div></div>").join("") +
       (rows.length ? "" : '<div class="row nocheck"><div class="txt ph">이날은 할 습관이 없어요</div></div>') +
       '<div class="hedit"><button class="pill" data-act="hsetup">이번 달 습관 편집</button></div>';
   }
@@ -361,8 +429,15 @@
     inp.enterKeyHint = opts.next ? "next" : "done";
     inp.value = initial || "";
     inp.placeholder = opts.placeholder || "";
-    txt.replaceWith(inp);
-    const fit = () => { if (inp.tagName !== "TEXTAREA") return; inp.style.height = "0px"; inp.style.height = inp.scrollHeight + "px"; };
+    // 아이폰은 16px보다 작은 입력칸에서 화면을 확대함 → 16px로 쓰고 15px 크기로 줄여 보여줌
+    const wrap = document.createElement("span");
+    wrap.className = "inwrap";
+    wrap.appendChild(inp);
+    txt.replaceWith(wrap);
+    const fit = () => {
+      if (inp.tagName === "TEXTAREA") { inp.style.height = "0px"; inp.style.height = inp.scrollHeight + "px"; }
+      wrap.style.height = inp.offsetHeight * 0.9375 + "px";
+    };
     fit();
     inp.addEventListener("input", fit);
     inp.focus();
@@ -376,13 +451,14 @@
     inp.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); finish(true); }
     });
-    inp.addEventListener("blur", () => finish(false));
+    inp.addEventListener("blur", () => { if (opts.hold && opts.hold()) return; finish(false); });
   }
 
   function focusAddRow() {
     const add = $("#list .rowwrap.add");
     if (!add) return;
     const c = cat();
+    if (c.type === "event") { focusEventAdd(add, c); return; }
     startInput(add, "", (val, keep) => {
       if (val) { setItems(c.id, UI.sel, items(c.id, UI.sel).concat([{ id: uid(), t: val }])); haptic(); }
       refresh();
@@ -396,6 +472,69 @@
     return mx < 2 ? MEALS[mx + 1] : "간식";
   }
   const curMeal = (arr) => (UI.dmeal && UI.dmeal.k === UI.sel ? UI.dmeal.m : nextMeal(arr));
+  // 일정: 입력칸 아래 '날짜 선택' 칩 → 기간 고르기 (키보드는 고르는 동안 잠시 내려감)
+  function focusEventAdd(add, c) {
+    let s0 = UI.sel, e0 = UI.sel, picking = false;
+    const row = $(".row", add);
+    row.classList.add("withchip");
+    const chip = document.createElement("button");
+    chip.className = "mdd dchip";
+    const label = () => { chip.innerHTML = "<span>" + (e0 > s0 ? rangeLabel({ s: s0, e: e0 }) : s0 !== UI.sel ? shortDate(s0) : "기간 선택") + "</span>" + IC.chev; };
+    label();
+    startInput(add, "", (val) => {
+      if (val) { const it = { id: uid(), t: val }; if (e0 > s0) it.e = e0; setItems(c.id, s0, items(c.id, s0).concat([it])); haptic(); }
+      refresh();
+    }, { placeholder: "탭하여 입력", hold: () => picking });
+    const inp = $("textarea", add);
+    inp.parentNode.after(chip);
+    chip.addEventListener("pointerdown", () => { picking = true; }); // 칩을 누르면 입력이 끝난 걸로 보지 않음
+    chip.addEventListener("click", (e) => {
+      e.stopPropagation();
+      picking = true;
+      chip.classList.add("open");
+      pickRange(s0, e0, (a, b) => { s0 = a; e0 = b; label(); }, () => { picking = false; chip.classList.remove("open"); inp.focus(); });
+    });
+  }
+
+  // 기간 고르기: 시작일 → 끝일 누르고 확인 (같은 날 두 번이면 하루 일정)
+  function pickRange(s0, e0, onOk, onClose, single) {
+    let a = s0, b = e0 > s0 ? e0 : s0, step = 0;
+    let vy = parseKey(a).getFullYear(), vm = parseKey(a).getMonth();
+    const box = document.createElement("div");
+    box.className = "rpick";
+    box.innerHTML = '<div class="dim" data-rx></div><div class="sheet rsheet" role="dialog" aria-label="' + (single ? "날짜 선택" : "기간 선택") + '"><div class="sheet-h"><b>' + (single ? "날짜 선택" : "기간 선택") + "</b></div>" +
+      '<div class="rnav"><button class="arr" data-rm="-1" aria-label="이전 달">' + IC.left + '</button><b id="rM"></b><button class="arr" data-rm="1" aria-label="다음 달">' + IC.right + "</button></div>" +
+      '<div class="rdh">' + WD.map((w) => "<span>" + w + "</span>").join("") + '</div><div class="rgrid" id="rG"></div>' +
+      '<div class="dlg-btns"><button class="keep" data-rx>취소</button><button class="go" id="rOk">확인</button></div></div>';
+    layer.appendChild(box);
+    const paint = () => {
+      $("#rM", box).textContent = vy + "년 " + (vm + 1) + "월";
+      const lead = new Date(vy, vm, 1).getDay(), n = new Date(vy, vm + 1, 0).getDate();
+      let h = "";
+      for (let i = 0; i < lead; i++) h += "<span></span>";
+      for (let d = 1; d <= n; d++) {
+        const k = key(new Date(vy, vm, d));
+        const cls = (k === a || k === b ? " end" : "") + (k > a && k < b ? " mid" : "") + (k === a && b > a ? " st" : "") + (k === b && b > a ? " en" : "") + (holiday(k) ? " hol" : "");
+        h += '<button class="rd' + cls + '" data-k="' + k + '">' + d + "</button>";
+      }
+      $("#rG", box).innerHTML = h;
+    };
+    paint();
+    const close = () => { box.remove(); onClose && onClose(); };
+    box.addEventListener("click", (e) => {
+      const t = e.target.closest("[data-k],[data-rm],[data-rx],#rOk");
+      if (!t) return;
+      if (t.dataset.rm) { const d = new Date(vy, vm + +t.dataset.rm, 1); vy = d.getFullYear(); vm = d.getMonth(); paint(); return; }
+      if (t.dataset.k) {
+        const k = t.dataset.k;
+        if (single || step === 0 || k < a) { a = b = k; step = single ? 0 : 1; } else { b = k; step = 0; }
+        haptic(); paint(); return;
+      }
+      if (t.id === "rOk") { close(); single ? onOk(a) : onOk(a, b); return; }
+      close();
+    });
+  }
+
   function focusDietAdd() {
     const add = $("#list .rowwrap.dadd");
     if (!add) return;
@@ -469,7 +608,13 @@
     const t = e.target.closest("[data-act],[data-day]");
     if (!t) return;
     const c = cat();
-    if (t.dataset.day) { UI.sel = t.dataset.day; refresh(); return; }
+    if (t.dataset.day) {
+      const dk = t.dataset.day;
+      UI.sel = dk;
+      if (t.classList.contains("out")) { const d = parseKey(dk); UI.y = d.getFullYear(); UI.m = d.getMonth(); renderTodo(); }
+      else refresh();
+      return;
+    }
     const act = t.dataset.act;
     const wrap = t.closest(".rowwrap");
     if (wrap && wrap.classList.contains("open") && act !== "askdel") { closeSwipe(); return; }
@@ -517,15 +662,18 @@
     } else if (act === "askdel") askDelete(wrap);
   });
 
+  // 여러 날 일정은 시작한 날 칸에 저장돼 있음
+  const kOf = (wrap) => (wrap && wrap.dataset.es) || UI.sel;
   function editItem(wrap) {
     const c = cat();
-    const id = wrap.dataset.id;
-    const it = items(c.id, UI.sel).find((x) => x.id === id);
+    const id = wrap.dataset.id, K = kOf(wrap);
+    const it = items(c.id, K).find((x) => x.id === id);
     if (!it) return;
+    const side = $(".side", wrap); if (side) side.remove();
     startInput(wrap, it.t, (val) => {
-      let arr = items(c.id, UI.sel);
+      let arr = items(c.id, K);
       arr = val ? arr.map((x) => (x.id === id ? Object.assign({}, x, { t: val }) : x)) : arr.filter((x) => x.id !== id);
-      setItems(c.id, UI.sel, arr);
+      setItems(c.id, K, arr);
       refresh();
     });
   }
@@ -546,10 +694,10 @@
     const id = wrap.dataset.id;
     let name;
     if (id === "__num") name = String(bucket(c.id)[UI.sel]);
-    else { const it = items(c.id, UI.sel).find((x) => x.id === id); name = it ? it.t : ""; }
+    else { const it = items(c.id, kOf(wrap)).find((x) => x.id === id); name = it ? it.t : ""; }
     confirmDel(name, josa(name) + " 삭제할까요?", () => {
       if (id === "__num") { delete bucket(c.id)[UI.sel]; save(); }
-      else setItems(c.id, UI.sel, items(c.id, UI.sel).filter((x) => x.id !== id));
+      else setItems(c.id, kOf(wrap), items(c.id, kOf(wrap)).filter((x) => x.id !== id));
       refresh();
     }, () => closeSwipe());
   }
@@ -562,14 +710,19 @@
   }
 
   // ---- 팝업 ----
+  // 확인 팝업: 열려 있는 바텀시트는 닫지 않고 그 위에 띄움
   function dialog(html, yesLabel, onYes, onNo, noLabel) {
-    layer.innerHTML = '<div class="dim" id="dlgDim"></div><div class="dialog" role="alertdialog"><div class="dlg-msg"><p>' + html + '</p></div><div class="dlg-btns">' +
+    const box = document.createElement("div");
+    box.className = "dlgwrap";
+    box.innerHTML = '<div class="dim dlgdim"></div><div class="dialog" role="alertdialog"><div class="dlg-msg"><p>' + html + '</p></div><div class="dlg-btns">' +
       (noLabel === null ? "" : '<button class="keep">' + (noLabel || "유지") + "</button>") + '<button class="go">' + yesLabel + "</button></div></div>";
-    const close = () => { layer.innerHTML = ""; };
-    const keep = $(".keep", layer);
+    if (document.activeElement && document.activeElement.blur && !layer.contains(document.activeElement)) document.activeElement.blur();
+    layer.appendChild(box);
+    const close = () => box.remove();
+    const keep = $(".keep", box);
     if (keep) keep.onclick = () => { close(); onNo && onNo(); };
-    $("#dlgDim").onclick = () => { close(); onNo && onNo(); };
-    $(".go", layer).onclick = () => { close(); onYes && onYes(); };
+    $(".dlgdim", box).onclick = () => { close(); onNo && onNo(); };
+    $(".go", box).onclick = () => { close(); onYes && onYes(); };
   }
   const confirmDel = (name, rest, onYes, onNo, yes) => dialog("<b>" + esc(name) + "</b>" + esc(rest), yes || "삭제", onYes, onNo);
   const info = (t) => dialog(esc(t), "확인", null, null, null);
@@ -606,7 +759,7 @@
     if (e.pointerType === "mouse" && e.button !== 0) return;
     if (layer.firstChild) return;
     suppressClickUntil = 0;
-    const wrap = e.target.closest(".rowwrap:not(.add)");
+    const wrap = e.target.closest(".rowwrap:not(.add):not(.ev)");
     const inEditor = e.target.closest(".ed");
     gesture = { x: e.clientX, y: e.clientY, wrap, axis: null, dx: 0, inEditor, id: e.pointerId };
     if (wrap && UI.tab === 0 && !wrap.classList.contains("habit") && !e.target.closest("input,textarea")) {
@@ -692,11 +845,31 @@
       actionSheet(String(v), [{ label: "편집", fn: () => editNumber(wrap) }, { label: "삭제", red: true, fn: () => askDelete(wrap) }]);
       return;
     }
+    if (c.type === "event") {
+      const K = kOf(wrap);
+      const it = items(c.id, K).find((x) => x.id === id);
+      if (!it) return;
+      const E = it.e && it.e > K ? it.e : K;
+      const moveEv = (s0, e0, msg) => {
+        setItems(c.id, K, items(c.id, K).filter((x) => x.id !== id));
+        const n = Object.assign({}, it); delete n.e; if (e0 > s0) n.e = e0;
+        setItems(c.id, s0, items(c.id, s0).concat([n]));
+        refresh(); toast(msg || (e0 > s0 ? rangeLabel({ s: s0, e: e0 }) + "로 바꿨어요" : longDate(s0) + "로 옮겼어요"));
+      };
+      const plus1 = (k) => { const d = parseKey(k); d.setDate(d.getDate() + 1); return key(d); };
+      const acts = [{ label: "편집", fn: () => editItem(wrap) },
+        { label: "내일로 이동", fn: () => moveEv(plus1(K), plus1(E)) },
+        { label: "날짜 변경", fn: () => pickRange(K, E, (s0, e0) => moveEv(s0, e0)) }];
+      if (!wrap.dataset.es && items(c.id, UI.sel).length > 1) acts.push({ label: "순서 변경", fn: openReorder });
+      acts.push({ label: "삭제", red: true, fn: () => confirmDel(it.t, josa(it.t) + " 삭제할까요?", () => { setItems(c.id, K, items(c.id, K).filter((x) => x.id !== id)); refresh(); }) });
+      actionSheet(it.t, acts);
+      return;
+    }
     const it = items(c.id, UI.sel).find((x) => x.id === id);
     if (!it) return;
     const acts = [{ label: "편집", fn: () => editItem(wrap) }];
     if (c.type === "check") acts.push({ label: "내일로 이동", fn: () => { const d = parseKey(UI.sel); d.setDate(d.getDate() + 1); moveItem(c, id, key(d)); } });
-    if (c.type !== "record") acts.push({ label: "날짜 변경", date: { value: UI.sel, onChange: (v) => moveItem(c, id, v) } });
+    if (c.type !== "record") acts.push({ label: "날짜 변경", fn: () => pickRange(UI.sel, UI.sel, (v) => moveItem(c, id, v), null, true) });
     if (items(c.id, UI.sel).length > 1) acts.push({ label: "순서 변경", fn: openReorder });
     acts.push({ label: "삭제", red: true, fn: () => confirmDel(it.t, josa(it.t) + " 삭제할까요?", () => { setItems(c.id, UI.sel, items(c.id, UI.sel).filter((x) => x.id !== id)); refresh(); }) });
     actionSheet(it.t, acts);
@@ -706,7 +879,7 @@
   function openReorder() {
     const c = cat();
     const arr = items(c.id, UI.sel).slice();
-    const wraps = $$("#list .rowwrap[data-id]").filter((w) => w.dataset.id !== "__num");
+    const wraps = $$("#list .rowwrap[data-id]").filter((w) => w.dataset.id !== "__num" && !w.dataset.es);
     if (!wraps.length) { layer.innerHTML = ""; return; }
     const rects = wraps.map((w) => w.getBoundingClientRect());
     const top0 = rects[0].top + 2;
@@ -757,7 +930,7 @@
     t.className = "toast";
     t.textContent = msg;
     document.body.appendChild(t);
-    setTimeout(() => t.remove(), 1800);
+    setTimeout(() => t.remove(), 2000);
   }
 
   // ============ 분류 시트 (보기 → 편집 → 새 분류, 한 시트 안에서 바뀜) ============
@@ -765,7 +938,8 @@
     { t: "check", name: "체크리스트", desc: "할일을 적고 하나씩 체크해요" },
     { t: "number", name: "숫자", desc: "몸무게처럼 하루에 숫자 하나를 적어요" },
     { t: "record", name: "식단", desc: "아침·점심·저녁·간식을 적고 평가해요" },
-    { t: "habit", name: "습관", desc: "이번 달 습관을 정하면 간격대로 달력에 놓여요" },
+    { t: "habit", name: "습관", desc: "이번 달 습관을 정하면 요일대로 달력에 놓여요" },
+    { t: "event", name: "일정", desc: "공휴일이 보이고, 여러 날 일정도 적어요" },
   ];
   // 새 분류 고를 때 보여주는 달력 칸 미리보기 (1일 기준)
   function previewCell(t) {
@@ -775,6 +949,8 @@
     if (t === "number") { inner = '<div class="val">51.2</div>'; cls = " numc"; }
     if (t === "record") { inner = '<div class="mtxt">아,점,저,간</div>'; mark = '<span class="mark">' + IC.good(9) + "</span>"; }
     if (t === "habit") inner = '<div class="dots"><b></b><b></b><b></b><b class="o"></b></div>';
+    if (t === "event") inner = '<div class="hname">신정</div><div class="pvbar">여행</div>';
+    if (t === "event") cls = " hol";
     return '<span class="day has pvcell' + cls + '" aria-hidden="true"><span class="dtop"><span class="num"><span>1</span></span>' + mark + "</span>" + inner + "</span>";
   }
   function openCatSheet(mode) {
@@ -787,10 +963,10 @@
       html += '<div class="sheet-h"><b>분류</b><button class="pill" id="sEdit">편집</button></div><div class="sheet-l">' +
         S.cats.map((c) => '<button class="sheet-r' + (c.id === UI.cat ? " on" : "") + '" data-c="' + c.id + '"><span class="sic">' + (TIC[c.type] || TIC.check) + '</span><span class="nm">' + esc(c.name) + "</span>" + (c.id === UI.cat ? IC.check20 : "") + "</button>").join("") + "</div>";
     } else if (mode === "edit") {
+      // 편집: 순서 바꾸기 + 보고 있는 달 기록 비우기 (분류 추가·삭제·이름 바꾸기는 없음)
       html += '<div class="sheet-h"><b>분류 편집</b><button class="pill" id="sDone">완료</button></div><div class="sheet-l" id="elist">' +
-        S.cats.map((c) => '<div class="sheet-r" data-c="' + c.id + '">' + (c.fixed ? '<span style="width:24px"></span>' : '<button data-del="' + c.id + '" aria-label="' + esc(c.name) + ' 삭제">' + IC.minus + "</button>") +
-          '<span class="sic">' + (TIC[c.type] || TIC.check) + '</span><input class="nm" data-rn="' + c.id + '" value="' + esc(c.name) + '" maxlength="20" aria-label="분류 이름" enterkeyhint="done"><span class="grip" aria-label="순서 바꾸기">' + IC.grip + "</span></div>").join("") +
-        '<button class="sheet-r addr" id="addCat"><span class="plusc">' + IC.plus + "</span><span class=\"nm\">새 분류 추가</span></button></div>";
+        S.cats.map((c) => '<div class="sheet-r" data-c="' + c.id + '"><span class="sic">' + (TIC[c.type] || TIC.check) + '</span><span class="nm">' + esc(c.name) + '</span><button class="ctrash" data-reset="' + c.id + '" aria-label="' + esc(c.name) + ' 이번 달 기록 비우기">' + IC.reset + '</button><span class="grip" aria-label="순서 바꾸기">' + IC.grip + "</span></div>").join("") +
+        "</div>";
     } else {
       html += '<div class="sheet-h"><div class="hl"><button class="back" id="sBack" aria-label="뒤로">' + IC.back + '</button><b>새 분류</b></div></div><div class="sheet-l">' +
         '<label class="sinput"><input id="cName" maxlength="20" placeholder="분류 이름" enterkeyhint="done"></label>' +
@@ -805,23 +981,7 @@
       $$(".sheet-r", layer).forEach((b) => (b.onclick = () => { UI.cat = b.dataset.c; close(); }));
     } else if (mode === "edit") {
       $("#sDone").onclick = () => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); openCatSheet("view"); };
-      $("#addCat").onclick = () => openCatSheet("add");
-      $$("[data-rn]", layer).forEach((inp) => {
-        inp.addEventListener("change", () => { const c = S.cats.find((x) => x.id === inp.dataset.rn); const v = inp.value.trim(); if (c && v) { c.name = v; save(); } else inp.value = c ? c.name : ""; });
-        inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) inp.blur(); });
-      });
-      $$("[data-del]", layer).forEach((b) => (b.onclick = () => {
-        const c = S.cats.find((x) => x.id === b.dataset.del);
-        const rec = S.data[c.id] || {};
-        const n = Object.keys(rec).reduce((sum, k) => sum + (Array.isArray(rec[k]) ? rec[k].length : rec[k] !== "" && rec[k] != null ? 1 : 0), 0);
-        confirmDel(c.name, n ? " 기록 " + n + "개도 같이 지울까요?" : " 분류를 지울까요?", () => {
-          S.cats = S.cats.filter((x) => x.id !== c.id);
-          delete S.data[c.id]; delete S.rate[c.id]; delete S.habit[c.id];
-          if (UI.cat === c.id) UI.cat = S.cats[0].id;
-          save(); saveNow();
-          openCatSheet("edit");
-        }, () => openCatSheet("edit"));
-      }));
+      $$("[data-reset]", layer).forEach((b) => (b.onclick = () => askReset(S.cats.find((x) => x.id === b.dataset.reset))));
       gripSort($("#elist"));
     } else {
       let type = "check";
@@ -1040,22 +1200,35 @@
     layer.innerHTML = '<div class="dim" id="gDim"></div><div class="sheet" role="dialog" aria-label="설정"><div class="sheet-h"><b>설정</b></div><div class="sheet-l">' +
       '<div class="glist">' + acc + "</div>" +
       '<div class="glist"><button class="grow" data-s="out">백업 내보내기<span class="chev">' + IC.chevR + '</span></button><button class="grow" data-s="in">백업 불러오기<span class="chev">' + IC.chevR + "</span></button></div>" +
-      '<div class="glist"><button class="grow red" data-s="reset">' + String(UI.y).slice(-2) + "년 " + (UI.m + 1) + "월 " + esc(c.name) + " 내역 초기화</button></div></div></div>";
+      '<div class="glist"><button class="grow red" data-s="reset">전체 기록 초기화</button></div></div></div>';
     const close = () => { layer.innerHTML = ""; };
     $("#gDim").onclick = close;
     $('[data-s="acc"]', layer).onclick = () => { close(); if (Sync.user) askLogout(); else openAccount(); };
     $('[data-s="out"]', layer).onclick = () => { close(); exportBackup(); };
     $('[data-s="in"]', layer).onclick = () => { close(); bkFile.click(); };
-    $('[data-s="reset"]', layer).onclick = () => { close(); askReset(); };
+    $('[data-s="reset"]', layer).onclick = () => { close(); askResetAll(); };
   }
 
   function askLogout() {
     dialog("<b>" + esc(Sync.user.email || "") + "</b>에서 로그아웃할까요?<br>이 폰에서는 기록이 안 보이고, 다시 로그인하면 그대로 돌아와요.", "로그아웃", async () => { await Sync.logout(); openAccount(true, true); }, null, "취소");
   }
 
-  // 보고 있는 달의 지금 분류 내역 모두 지우기
-  function askReset() {
-    const c = cat();
+  // 모든 달·모든 분류 기록 지우기 (메모는 그대로) — 두 번 확인
+  function askResetAll() {
+    dialog("<b>모든 기록을 초기화하시겠어요?</b><br>초기화 후에는 되돌릴 수 없어요.", "삭제", () => {
+      setTimeout(() => dialog("<b>정말 삭제할까요?</b>", "삭제", () => {
+        S.data = {}; S.rate = {}; S.habit = {};
+        save(); saveNow(); refresh();
+        toast("모든 기록을 지웠어요");
+      }), 0);
+    });
+  }
+
+  // 보고 있는 달의 한 분류 기록 모두 지우기
+  function askReset(c, back) {
+    c = c || cat();
+    back = back || (() => {});
+    const ym = String(UI.y).slice(-2) + "년 " + (UI.m + 1) + "월";
     const pre = UI.y + "-" + pad2(UI.m + 1) + "-";
     const b = bucket(c.id);
     const keys = Object.keys(b).filter((k) => k.indexOf(pre) === 0);
@@ -1064,22 +1237,22 @@
     // 습관은 체크한 기록뿐 아니라 그달에 등록한 습관 자체도 내역으로 셈
     if (c.type === "habit") {
       const hm = S.habit[c.id] || {}, K = ymKey(UI.y, UI.m), hn = (hm[K] || []).length;
-      if (!hn && !n) { toast(String(UI.y).slice(-2) + "년 " + (UI.m + 1) + "월에는 지울 습관 내역이 없어요"); return; }
-      dialog(String(UI.y).slice(-2) + "년 " + (UI.m + 1) + "월의 <b>습관 " + hn + "개</b>" + (n ? "와 체크 기록 " + n + "개를" : "를") + " 모두 삭제하시겠어요?", "삭제", () => {
+      if (!hn && !n) { toast(ym + "에는 지울 습관 기록이 없어요"); back(); return; }
+      dialog(ym + " 습관 <b>" + hn + "개</b>" + (n ? "와 체크 기록 <b>" + n + "개</b>를" : "를") + "<br>모두 없앨까요?", "삭제", () => {
         keys.forEach((k) => delete b[k]);
         delete hm[K];
-        save();
-        refresh();
-      });
+        save(); refresh(); back();
+        toast(ym + " 습관 " + hn + "개를 삭제했어요");
+      }, back);
       return;
     }
-    if (!n && !rk.length) { toast(String(UI.y).slice(-2) + "년 " + (UI.m + 1) + "월에는 지울 " + c.name + " 내역이 없어요"); return; }
-    dialog(String(UI.y).slice(-2) + "년 " + (UI.m + 1) + "월의 <b>" + esc(c.name) + " " + n + "개</b> 내역을 모두 삭제하시겠어요?", "삭제", () => {
+    if (!n && !rk.length) { toast(ym + "에는 지울 " + c.name + " 기록이 없어요"); back(); return; }
+    dialog(ym + " " + esc(c.name) + " <b>" + (n + rk.length) + "개</b>를<br>모두 없앨까요?", "삭제", () => {
       keys.forEach((k) => delete b[k]);
       rk.forEach((k) => delete rates(c.id)[k]);
-      save();
-      refresh();
-    });
+      save(); refresh(); back();
+      toast(ym + " " + c.name + " " + (n + rk.length) + "개를 삭제했어요");
+    }, back);
   }
 
   // ============ Supabase 로그인 · 동기화 ============
@@ -1242,7 +1415,7 @@
         return;
       }
       if (mode === "start") {
-        box.innerHTML = '<div class="onb"><img class="onb-ic" src="icons/icon-180.png" alt=""><b>Vita</b><p>로그인하면 기록이 계정에 저장돼요.<br>앱을 지우거나 폰을 바꿔도 그대로예요.</p></div>' +
+        box.innerHTML = '<div class="onb"><img class="onb-ic" src="icons/icon-180.png" alt=""><b>Modu</b><p>로그인하면 기록이 계정에 저장돼요.<br>앱을 지우거나 폰을 바꿔도 그대로예요.</p></div>' +
           '<div class="onb-btns"><button class="sbtn" id="goEmail">' + SV(20, 20, '<rect x="2.5" y="4.5" width="15" height="11" rx="2.5" ' + ST + ' stroke-width="1.6"/><path d="M3.5 6l6.5 4.8L16.5 6" ' + ST + ' stroke-width="1.6"/>') + '이메일로 시작</button><button class="link" id="goGuest">게스트로 시작</button></div>';
         setBtn(null);
         $("#goEmail", el).onclick = () => { if (!Sync.ready) { toast("지금은 로그인을 쓸 수 없어요"); return; } mode = "email"; draw(); };
@@ -1361,6 +1534,24 @@
       const rank = (c) => (c.fixed ? 0 : c.type === "habit" && c.name === "습관" ? 1 : c.type === "record" && c.name === "식단" ? 2 : c.type === "number" && c.name === "몸무게" ? 3 : 9);
       s.cats = s.cats.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i).map((x) => x.c);
       s.flags.order1 = true;
+    }
+    // 기본 분류 '약속'을 한 번만 추가 (할일 바로 다음, 지우면 다시 안 생김)
+    if (!s.flags.evCat) {
+      if (!s.cats.some((c) => c.type === "event")) { const i = s.cats.findIndex((c) => c.fixed); s.cats.splice(i + 1, 0, { id: uid(), name: "약속", type: "event" }); }
+      s.flags.evCat = true;
+    }
+    // '약속' → '일정', 기본 순서 일정 → 할일 → 습관 → 식단 → 몸무게 (한 번만)
+    if (!s.flags.order2) {
+      s.cats.forEach((c) => { if (c.type === "event" && c.name === "약속") c.name = "일정"; });
+      const rank = (c) => (c.type === "event" ? 0 : c.fixed ? 1 : c.type === "habit" ? 2 : c.type === "record" ? 3 : c.type === "number" ? 4 : 9);
+      s.cats = s.cats.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i).map((x) => x.c);
+      s.flags.order2 = true;
+    }
+    // 기본 순서 할일 → 일정 → 습관 → 식단 → 몸무게 (한 번만)
+    if (!s.flags.order3) {
+      const rank = (c) => (c.fixed ? 0 : c.type === "event" ? 1 : c.type === "habit" ? 2 : c.type === "record" ? 3 : c.type === "number" ? 4 : 9);
+      s.cats = s.cats.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i).map((x) => x.c);
+      s.flags.order3 = true;
     }
     s.updatedAt = d.updatedAt || 0;
     return compact(s);
@@ -1615,11 +1806,8 @@
     if (document.hidden) { saveNow(); if (Sync.pending) Sync.push(); return; }
     if (Sync.user) Sync.pull();
     else if (Sync.sb) Sync.sb.auth.getSession().then(({ data }) => { if (data && data.session) { Sync.user = data.session.user; updateGear(); Sync.pull(); } });
-    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    goToday();
-    UI.lastDay = todayKey();
-    layer.innerHTML = "";
-    renderTodo();
+    // 다른 앱 보고 돌아왔을 땐 보던 달·날짜 그대로 (오늘 표시만 새로). 앱을 새로 열 때만 오늘로
+    if (UI.lastDay !== todayKey()) { UI.lastDay = todayKey(); renderCal(); }
   });
   window.addEventListener("pageshow", (e) => { if (e.persisted) { goToday(); renderTodo(); } });
 

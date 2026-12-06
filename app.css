@@ -15,6 +15,7 @@
   --seg: var(--soft);
   --off: var(--soft);
   --danger: #ff3b30;
+  --red: #e5484d; --blue: #3b78e7; --evbg: #e9e9ec; --gray2: #aeaeb2;
   --dim: rgba(0,0,0,.24);
   --memo: #edac00;
   --caret: #0a84ff;
@@ -29,6 +30,7 @@
     --seg: var(--soft);
     --off: var(--soft);
     --danger: #ff453a;
+    --red: #ff6b6b; --blue: #6c9cff; --evbg: #2c2c2e; --gray2: #636366;
     --dim: rgba(0,0,0,.6);
   }
 }
@@ -117,13 +119,15 @@ svg { display: block; flex: none; }
 .row { position: relative; min-height: 44px; display: flex; align-items: flex-start; gap: 4px; padding: 0 24px 0 14px; background: var(--bg); transition: transform .22s cubic-bezier(.2,.8,.2,1); }
 .row.nocheck { padding-left: 20px; }
 .swiping .row { transition: none; }
-.cb { width: 36px; height: 44px; padding: 6px; flex: none; color: var(--ink); }
-.cb .box { width: 24px; height: 32px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--ink); }
+.cb { width: 33px; height: 44px; padding: 8px 6px; flex: none; color: var(--ink); }
+.cb .box { width: 21px; height: 28px; border-radius: 7px; box-shadow: inset 0 0 0 1.5px var(--ink); }
 .rowwrap.add .cb .box, .ed:empty ~ .x { box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb),.1); }
-.cb svg { margin: -6px; }
-.txt { flex: 1; min-width: 0; padding: 12.5px 0; font-size: 16px; line-height: 19px; white-space: pre-wrap; word-break: break-word; }
+.cb svg { margin: -8px -6px; }
+.txt { flex: 1; min-width: 0; padding: 13px 0; font-size: 15px; line-height: 18px; white-space: pre-wrap; word-break: break-word; }
 .txt.ph { color: rgba(var(--ink-rgb),.35); }
-.row textarea, .row input { flex: 1; min-width: 0; display: block; padding: 12.5px 0; font-size: 16px; line-height: 19px; resize: none; overflow: hidden; height: 44px; }
+.inwrap { flex: 1; min-width: 0; display: block; position: relative; }
+.row .inwrap textarea, .row .inwrap input { width: 106.667%; transform: scale(.9375); transform-origin: 0 0; padding: 13.867px 0; font-size: 16px; line-height: 19.2px; }
+.row textarea, .row input { flex: 1; min-width: 0; display: block; padding: 13px 0; font-size: 15px; line-height: 18px; resize: none; overflow: hidden; height: 44px; }
 .side { flex: none; padding: 13.5px 0 0 8px; font-size: 13px; line-height: 17px; color: rgba(var(--ink-rgb),.5); }
 .meal { width: 32px; flex: none; padding: 13.5px 0; font-weight: 700; font-size: 14px; line-height: 17px; }
 .row.nocheck .meal + .txt, .row.nocheck .meal + textarea, .row.nocheck .meal + input { margin-left: 8px; }
@@ -141,7 +145,7 @@ svg { display: block; flex: none; }
 
 /* 습관 비었을 때 */
 .empty { margin: 8px 20px 0; display: flex; flex-direction: column; gap: 10px; }
-.empty p { margin: 0 0 14px; font-weight: 700; font-size: 16px; line-height: 22px; }
+.empty p { margin: 0 0 14px; font-weight: 700; font-size: 15px; line-height: 18px; }
 
 /* ---------- 딤 · 팝업 ---------- */
 .dim { position: fixed; inset: 0; z-index: 50; background: var(--dim); animation: fade .16s ease-out; }
@@ -189,7 +193,7 @@ svg { display: block; flex: none; }
 .sdesc { margin: 0 0 4px; font-size: 14px; line-height: 20px; color: var(--ink); word-break: keep-all; }
 .linkwrap { padding: 4px 20px 0; }
 .linkwrap .sheet-r { background: none; }
-.sheet-r .grip { color: rgba(var(--ink-rgb),.35); touch-action: none; padding: 6px 0 6px 6px; }
+.sheet-r .grip { color: var(--gray2); touch-action: none; padding: 6px 0 6px 6px; }
 .sheet-r.dragging { z-index: 3; box-shadow: 0 8px 24px rgba(0,0,0,.14); border-radius: 12px; }
 .sheet-r.addr { color: var(--ink); font-weight: 700; }
 .plusc { width: 24px; height: 24px; border-radius: 100px; background: var(--ink); color: var(--bg); display: flex; align-items: center; justify-content: center; flex: none; }
@@ -277,7 +281,7 @@ svg { display: block; flex: none; }
 .ed:empty::before { content: attr(data-ph); color: rgba(var(--ink-rgb),.35); }
 
 /* ---------- 토스트 ---------- */
-.toast { position: fixed; z-index: 80; left: 50%; bottom: calc(110px + var(--bot) + var(--kb)); transform: translateX(-50%); background: rgba(var(--ink-rgb),.88); color: var(--bg); padding: 10px 16px; border-radius: 100px; font-size: 14px; line-height: 17px; white-space: nowrap; animation: fade .2s; }
+.toast { position: fixed; z-index: 80; left: 50%; bottom: calc(12px + var(--bot) + var(--kb)); transform: translateX(-50%); height: 40px; display: flex; align-items: center; padding: 0 16px; border-radius: 12px; background: rgba(var(--ink-rgb),.82); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); color: var(--bg); font-size: 14px; font-weight: 600; white-space: nowrap; animation: fade .2s; }
 
 /* 햅틱용 숨은 스위치 */
 .hap { position: fixed; left: -100px; top: -100px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -295,7 +299,7 @@ svg { display: block; flex: none; }
 .mpop button { height: 40px; padding: 0 12px; border-radius: 8px; text-align: left; font-size: 16px; }
 .mpop button.on { font-weight: 700; background: var(--soft); }
 .rateline { margin: 16px 0 0; height: 40px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; }
-.rateline b { font-weight: 700; font-size: 16px; line-height: 19px; }
+.rateline b { font-weight: 700; font-size: 15px; line-height: 18px; }
 .rateline .rate-b { display: flex; gap: 8px; }
 .rateline .rate-b button { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 100px; gap: 0; }
 .pvcell { width: 48px; height: 64px; flex: none; pointer-events: none; }
@@ -320,3 +324,94 @@ svg { display: block; flex: none; }
 .emo { font-size: 20px; line-height: 24px; width: 24px; text-align: center; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
 .cb .plusc { margin: 4px 0 0; }
 .hedit { padding: 24px 20px 0; }
+
+/* ---- 약속 ---- */
+.wk { position: relative; }
+.day.hol .num { color: var(--red); }
+.day.sel.hol .num { color: var(--bg); }
+.day.out { opacity: .35; }
+.hname { font-size: 8px; line-height: 10px; font-weight: 600; margin-bottom: 1px; letter-spacing: -0.6px; color: var(--red); word-break: break-all; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.day.rng { background: rgba(var(--ink-rgb),.12); }
+.day.sel.rng { background: var(--ink); }
+.bars { position: absolute; inset: 0; pointer-events: none; }
+.evb { position: absolute; top: calc(38px + var(--l) * 13px); height: 12px; left: calc(var(--a) * (100% + 4px) / 7 + 3px); width: calc(var(--n) * (100% + 4px) / 7 - 10px); border-radius: 1.5px 3px 3px 1.5px; background: var(--evbg); border-left: 2px solid var(--ink); display: flex; align-items: center; padding: 0 3px; min-width: 0; }
+.evb.cl { left: calc(var(--a) * (100% + 4px) / 7); width: calc(var(--n) * (100% + 4px) / 7 - 7px); border-left: 0; border-radius: 0 3px 3px 0; padding-left: 5px; }
+.evb.cr { width: calc(var(--n) * (100% + 4px) / 7 - 7px); border-radius: 1.5px 0 0 1.5px; }
+.evb.cl.cr { width: calc(var(--n) * (100% + 4px) / 7 - 4px); border-radius: 0; }
+.evb i { font-style: normal; font-size: 9px; line-height: 12px; font-weight: 600; letter-spacing: -0.3px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.bmore { position: absolute; top: 7px; left: calc(var(--a) * (100% + 4px) / 7); width: calc((100% + 4px) / 7 - 8px); text-align: right; font-size: 8px; line-height: 10px; font-weight: 700; color: rgba(var(--ink-rgb),.5); }
+.list .ev .row, .list .evadd .row { gap: 12px; }
+.evbar { width: 3px; height: 17px; margin-top: 13.5px; border-radius: 2px; background: var(--ink); flex: none; }
+.evbar.sp { visibility: hidden; }
+.evrow .evbar { margin-top: 0; }
+.list .ev .side { font-size: 13px; color: rgba(var(--ink-rgb),.5); white-space: nowrap; flex: none; }
+.evhol { padding: 4px 20px 8px; font-size: 14px; font-weight: 700; color: var(--red); }
+.evhint { margin: 0; padding: 8px 20px; font-size: 14px; line-height: 20px; color: rgba(var(--ink-rgb),.5); word-break: keep-all; }
+.evl { margin: 0 0 12px; }
+.evrow { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; text-align: left; font-size: 16px; }
+.evrow .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.evrow .side { font-size: 13px; color: rgba(var(--ink-rgb),.5); }
+.evds { display: flex; gap: 8px; margin-top: 12px; }
+.evd { position: relative; flex: 1; min-width: 0; padding: 10px 12px; border-radius: 12px; background: var(--soft); display: flex; flex-direction: column; gap: 2px; }
+.evd .lb { font-size: 12px; color: rgba(var(--ink-rgb),.5); }
+.evd b { font-size: 15px; font-weight: 700; white-space: nowrap; }
+.evd input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.evdel { margin-top: 20px; height: 44px; font-size: 16px; color: var(--danger); }
+.pvbar { margin-top: 3px; height: 10px; border-radius: 2px; background: var(--evbg); box-shadow: inset 1.5px 0 0 var(--ink); font-size: 7px; line-height: 10px; padding-left: 3px; font-weight: 600; }
+.ln i.ei { display: flex; min-width: 0; text-overflow: clip; letter-spacing: -0.6px; }
+.ei .en { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ei .eno { flex: none; letter-spacing: -0.9px; }
+.ln:has(.ei) svg { margin-right: 0; }
+
+/* ---- 일정: 할일과 같은 목록, 체크박스 자리에 세로선 ---- */
+.cb.lnk { display: flex; align-items: center; width: 25px; }
+.cb.lnk i { display: block; width: 3px; height: 18px; border-radius: 2px; background: var(--ink); }
+.rowwrap.add .cb.lnk i { background: rgba(var(--ink-rgb),.1); }
+.row.withchip { flex-wrap: wrap; }
+.row.withchip .inwrap { flex: 1 1 calc(100% - 40px); }
+.dchip { margin: -4px 0 12px 25px; }
+.dchip.open svg { transform: rotate(180deg); }
+.ln.hl { color: var(--red); }
+.ctrash { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: var(--gray2); flex: none; }
+.dlgdim { z-index: 59; }
+.sheet-r .nm { flex: 1; min-width: 0; }
+.enote { margin: 12px 0 0; }
+.rpick .dim { z-index: 60; }
+.rsheet { z-index: 61; padding-bottom: calc(16px + var(--bot)); }
+.rnav { display: flex; align-items: center; justify-content: space-between; padding: 0 20px 8px; }
+.rnav b { font-size: 16px; }
+.rdh, .rgrid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); padding: 0 16px; }
+.rdh span { text-align: center; font-size: 12px; font-weight: 700; color: rgba(var(--ink-rgb),.5); padding: 4px 0; }
+.rgrid { row-gap: 4px; }
+.rd { height: 40px; font-size: 15px; font-weight: 600; color: var(--ink); position: relative; }
+.rd.hol { color: var(--red); }
+.rd.mid { background: rgba(var(--ink-rgb),.08); }
+.rd.st { background: linear-gradient(90deg, transparent 50%, rgba(var(--ink-rgb),.08) 50%); }
+.rd.en { background: linear-gradient(90deg, rgba(var(--ink-rgb),.08) 50%, transparent 50%); }
+.rd.end::before { content: ""; position: absolute; inset: 2px; margin: auto; width: 36px; height: 36px; border-radius: 100px; background: var(--ink); z-index: 0; }
+.rd.end { color: var(--bg); z-index: 0; }
+.rd.end { isolation: isolate; }
+.rd.end::before { z-index: -1; }
+.rhint { margin: 12px 20px 4px; text-align: center; font-size: 14px; color: rgba(var(--ink-rgb),.5); }
+.rsheet .dlg-btns { padding: 20px 20px 0; }
+
+/* 항목 간격 좁게: 할일·일정·습관 한 줄 36px (식단은 따로) */
+.list:not(.rec) .row { min-height: 36px; }
+.list:not(.rec) .cb { height: 36px; padding: 4px 6px; }
+.list:not(.rec) .cb svg { margin: -8px -6px 0; }
+.list:not(.rec) .txt, .list:not(.rec) .row textarea, .list:not(.rec) .row input { padding: 9px 0; }
+.list:not(.rec) .row textarea, .list:not(.rec) .row input { height: 36px; }
+.list:not(.rec) .row .inwrap textarea, .list:not(.rec) .row .inwrap input { padding: 9.6px 0; }
+.list:not(.rec) .side, .list:not(.rec) .diff { padding-top: 9.5px; }
+.list:not(.rec) .delbtn { top: 2px; height: 32px; border-radius: 10px; }
+.list:not(.rec) .dchip { margin-top: 0; margin-bottom: 8px; }
+.rowwrap.add .cb .ckoff { color: rgba(var(--ink-rgb),.1); }
+.rowwrap.add .cb .ckoff rect { stroke-width: 1; }
+/* 일정은 4px 더 촘촘하게 (32px) */
+.list.evlist .row { min-height: 32px; }
+.list.evlist .cb { height: 32px; padding: 0 6px; }
+.list.evlist .txt, .list.evlist .row textarea { padding: 7px 0; }
+.list.evlist .row textarea { height: 32px; }
+.list.evlist .row .inwrap textarea { padding: 7.467px 0; }
+.list.evlist .side { padding-top: 7.5px; }
+.list.evlist .delbtn { top: 2px; height: 28px; border-radius: 9px; }

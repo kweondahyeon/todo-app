@@ -1,6 +1,6 @@
 {
-  "name": "Vita",
-  "short_name": "Vita",
+  "name": "Modu",
+  "short_name": "Modu",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
