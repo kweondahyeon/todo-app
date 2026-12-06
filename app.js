@@ -10,10 +10,11 @@
     right: SV(14, 14, '<path d="M5.5 2.5L10 7l-4.5 4.5" ' + ST + ' stroke-width="1.9"/>'),
     back: SV(24, 24, '<path d="M15 4.5L7.5 12l7.5 7.5" ' + ST + ' stroke-width="2.2"/>'),
     chev: SV(10, 6, '<path d="M8.9 0.9L4.9 4.9L0.9 0.9" ' + ST + ' stroke-width="1.8"/>'),
+    x: SV(12, 12, '<path d="M3 3l6 6M9 3l-6 6" ' + ST + ' stroke-width="1.6"/>'),
     chevR: SV(8, 14, '<path d="M1.5 1.5L6.5 7l-5 5.5" ' + ST + ' stroke-width="1.8"/>'),
     // 빈 체크박스도 선으로 그려서 좌우 두께가 똑같이 보이게
-    checkOff: '<svg class="ckoff" width="33" height="44" viewBox="0 0 33 44" fill="none" aria-hidden="true"><rect x="6.75" y="8.75" width="19.5" height="26.5" rx="6.25" stroke="currentColor" stroke-width="1.5"/></svg>',
-    checkOn: '<svg width="33" height="44" viewBox="0 0 33 44" fill="none" aria-hidden="true"><rect x="6" y="8" width="21" height="28" rx="7" fill="currentColor"/><path d="M21.2 18.6L14.8 25L11.8 22" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--bg)"/></svg>',
+    checkOff: '<svg class="ckoff" width="33" height="44" viewBox="0 0 33 44" fill="none" aria-hidden="true"><rect x="6.75" y="8.75" width="19.5" height="26.5" rx="7.25" stroke="currentColor" stroke-width="1.5"/></svg>',
+    checkOn: '<svg width="33" height="44" viewBox="0 0 33 44" fill="none" aria-hidden="true"><rect x="6" y="8" width="21" height="28" rx="8" fill="currentColor"/><path d="M21.2 18.6L14.8 25L11.8 22" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--bg)"/></svg>',
     check20: SV(20, 20, '<path d="M15.5 6.5L8.5 13.5L5 10" ' + ST + ' stroke-width="2"/>'),
     grip: SV(20, 20, '<path d="M4 7.5h12M4 12.5h12" ' + ST + ' stroke-width="1.8"/>'),
     minus: '<span class="minus">' + SV(12, 12, '<path d="M2.5 6h7" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>') + "</span>",
@@ -101,8 +102,7 @@
   const DEFAULT = () => ({
     v: 2,
     cats: [
-      { id: "todo", name: "할일", type: "check", fixed: true },
-      { id: uid(), name: "약속", type: "event" },
+      { id: "todo", name: "일정", type: "check", fixed: true },
       { id: uid(), name: "습관", type: "habit" },
       { id: uid(), name: "식단", type: "record" },
       { id: uid(), name: "몸무게", type: "number" },
@@ -111,7 +111,7 @@
     rate: {},
     habit: {},
     memo: { blocks: [] },
-    flags: { habitCat: true, order1: true, evCat: true, order2: true, order3: true, name2: true },
+    flags: { habitCat: true, order1: true, evCat: true, order2: true, order3: true, name2: true, merge1: true, name3: true },
   });
 
   let S = DEFAULT();
@@ -136,6 +136,7 @@
         if (!Object.keys(b).length) delete o[cid];
       });
     });
+    if (st.man) { const tb = (st.data && st.data.todo) || {}; Object.keys(st.man).forEach((k) => { if (!Array.isArray(tb[k]) || !tb[k].length) delete st.man[k]; }); if (!Object.keys(st.man).length) delete st.man; }
     return st;
   }
 
@@ -283,12 +284,16 @@
       if (t) inner = '<div class="mtxt">' + t + "</div>";
       if (r) mark = '<span class="mark">' + IC[r](9) + "</span>";
     } else if (c.type === "check") {
-      const arr = Array.isArray(b) ? b : [];
+      // 할일+일정: 일정은 왼쪽 선, 할일은 작은 체크박스. 공휴일 이름도 한 줄 차지
+      const hn = holiday(k);
+      const wd = parseKey(k).getDay();
+      if (hn) cls = " hol";
+      const cont = (UI.evIdx && UI.evIdx[k]) || [];
+      const arr = cont.concat(Array.isArray(b) ? b : []);
       has = arr.length > 0;
-      if (has) {
-        const show = arr.length >= 4 ? arr.slice(0, 2) : arr;
-        inner = '<div class="pv">' + show.map((it) => '<div class="ln' + (it.d ? "" : " undone") + '"><i>' + esc(it.t) + "</i></div>").join("") + (arr.length >= 4 ? '<div class="more">+' + (arr.length - 2) + "</div>" : "") + "</div>";
-      }
+      const lines = (hn ? ['<div class="ln hl"><i>' + esc(hn) + "</i></div>"] : []).concat(arr.map((it) =>
+        '<div class="ln">' + (it.ev ? MINI_BAR : it.d ? MINI_ON : MINI_OFF) + "<i>" + esc(it.t) + "</i></div>"));
+      if (lines.length) inner = '<div class="pv">' + (lines.length >= 4 ? lines.slice(0, 2).join("") + '<div class="more">+' + (lines.length - 2) + "</div>" : lines.join("")) + "</div>";
     } else if (c.type === "number") {
       has = b !== undefined && b !== null && b !== "";
       if (has) { inner = '<div class="val">' + esc(b) + "</div>"; cls = " numc"; }
@@ -329,6 +334,10 @@
       evs = evAll(c.id);
       UI.evIdx = {};
       evs.forEach((x) => { for (const d = parseKey(x.s); key(d) <= x.e; d.setDate(d.getDate() + 1)) (UI.evIdx[key(d)] = UI.evIdx[key(d)] || []).push(x); });
+    } else if (c.type === "check") {
+      // 여러 날 일정: 시작 다음 날부터 끝날까지 이어지는 칸에 표시
+      UI.evIdx = {};
+      evAll(c.id).forEach((x) => { if (x.e <= x.s) return; const d = parseKey(x.s); d.setDate(d.getDate() + 1); for (; key(d) <= x.e; d.setDate(d.getDate() + 1)) (UI.evIdx[key(d)] = UI.evIdx[key(d)] || []).push(x.it); });
     }
     // 앞뒤 빈칸은 지난달·다음달 날짜를 흐리게 채움 (눌러서 그 달로, 꾹 눌러 이어서 약속 잡기)
     const outCell = (dt) => cellHTML(c, key(dt), dt.getDate(), key(dt) === UI.sel, key(dt) === tk).replace('class="day', 'class="day out');
@@ -354,15 +363,21 @@
     });
   }
 
+  // 달력 칸 안의 작은 아이콘: 일정 선 / 체크박스(목록 체크박스를 그대로 줄인 모양)
+  const MINI_BAR = '<svg class="mbar" width="1" height="10" viewBox="0 0 1 10" fill="none" aria-hidden="true"><path d="M0.5 1.5L0.5 9" stroke="currentColor" stroke-width="1"/></svg>';
+  const MINI_OFF = '<svg class="mck" width="6" height="8" viewBox="0 0 21 28" aria-hidden="true"><rect x="1.75" y="1.75" width="17.5" height="24.5" rx="6.5" fill="none" stroke="currentColor" stroke-width="3.5"/></svg>';
+  const MINI_ON = '<svg class="mck" width="6" height="8" viewBox="0 0 21 28" aria-hidden="true"><rect width="21" height="28" rx="8" fill="currentColor"/><path d="M15.2 10.6L8.8 17L5.8 14" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
   const delbg = '<div class="delbg"><button class="delbtn" data-act="askdel" aria-label="삭제">' + IC.trash + "</button></div>";
   function rowHTML(c, it) {
     let lead = "";
-    if (c.type === "check") lead = '<button class="cb" data-act="toggle" aria-label="완료">' + (it.d ? IC.checkOn : IC.checkOff) + "</button>";
+    if (c.type === "check" && it.ev) lead = '<span class="cb lnk"><i></i></span>';
+    else if (c.type === "check") lead = '<button class="cb" data-act="toggle" aria-label="완료">' + (it.d ? IC.checkOn : IC.checkOff) + "</button>";
     else if (c.type === "event") lead = '<span class="cb lnk"><i></i></span>';
     else if (c.type === "record") lead = '<button class="mdd" data-mdd aria-haspopup="listbox"><span>' + esc(it.meal || "끼니") + "</span>" + IC.chev + "</button>";
-    const ev = c.type === "event";
+    const ev = c.type === "event" || (c.type === "check" && it.ev);
     const x = ev && it.__s ? { s: it.__s, e: it.e && it.e > it.__s ? it.e : it.__s } : ev ? { s: UI.sel, e: it.e && it.e > UI.sel ? it.e : UI.sel } : null;
-    const side = x && x.s !== x.e ? '<span class="side">' + "<b>" + (Math.round((parseKey(UI.sel) - parseKey(x.s)) / 864e5) + 1) + "</b> / " + spanDays(x) + "일차</span>" : "";
+    const side = x && x.s !== x.e ? '<span class="side evside">' + "<b>" + (Math.round((parseKey(UI.sel) - parseKey(x.s)) / 864e5) + 1) + "</b> / " + spanDays(x) + "일</span>" : "";
     return '<div class="rowwrap' + (it.__s ? " cont" : "") + '" data-id="' + it.id + '"' + (it.__s ? ' data-es="' + it.__s + '"' : "") + ">" + delbg + '<div class="row' + (c.type === "check" || ev ? "" : " nocheck") + '">' + lead + '<div class="txt" data-act="edit">' + esc(it.t) + "</div>" + side + "</div></div>";
   }
 
@@ -385,7 +400,8 @@
           diff = dv === 0 ? who + " 그대로" : who + " " + (dv > 0 ? "+" : "−") + Math.abs(dv);
         }
       }
-      list.innerHTML = '<div class="rowwrap" data-id="__num" data-act="numedit">' + delbg + '<div class="row nocheck">' +
+      // 몸무게도 약속처럼 왼쪽 선 (비어 있으면 회색)
+      list.innerHTML = '<div class="rowwrap' + (has ? "" : " numempty") + '" data-id="__num" data-act="numedit">' + delbg + '<div class="row nocheck"><span class="cb lnk"><i></i></span>' +
         '<div class="txt' + (has ? "" : " ph") + '">' + (has ? esc(v) : "탭하여 입력") + "</div>" + (diff ? '<span class="diff">' + diff + "</span>" : "") + "</div></div>";
       return;
     }
@@ -410,7 +426,9 @@
         RATES.map((x) => '<button data-act="rate" data-r="' + x[0] + '" class="' + (r === x[0] ? "on" : "") + '" aria-pressed="' + (r === x[0]) + '" aria-label="' + x[1] + '">' + IC[x[0]](16) + "</button>").join("") + "</div></div>";
       return;
     }
-    list.innerHTML = arr.map((it) => rowHTML(c, it)).join("") +
+    // 앞에서 이어지는 여러 날 일정이 맨 위, 그다음 이날 적은 것 (일정 먼저 → 할일, 직접 바꾼 순서는 그대로)
+    const cont = evOn(c.id, UI.sel).filter((x) => x.s !== UI.sel && x.it.ev).map((x) => Object.assign({}, x.it, { __s: x.s }));
+    list.innerHTML = cont.concat(arr).map((it) => rowHTML(c, it)).join("") +
       '<div class="rowwrap add" data-act="add"><div class="row"><div class="cb">' + IC.checkOff + '</div><div class="txt ph">탭하여 입력</div></div></div>';
   }
 
@@ -464,7 +482,23 @@
     inp.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); finish(true); }
     });
-    inp.addEventListener("blur", () => { if (opts.hold && opts.hold()) return; finish(false); });
+    // 빈 곳을 누르면 입력 끝 (아이폰은 빈 곳 탭으로 포커스가 안 빠질 때가 있음)
+    const outside = (e) => {
+      if (done) return off();
+      if (rowEl.contains(e.target) || (e.target.closest && e.target.closest("#layer, .sheet, .dlg"))) return;
+      inp.blur(); // 칩 누른 직후라도 blur에서 잠시 뒤 다시 확인해 끝냄
+      if (!(opts.hold && opts.hold())) { off(); finish(false); }
+    };
+    const off = () => { document.removeEventListener("touchstart", outside, true); document.removeEventListener("mousedown", outside, true); };
+    document.addEventListener("touchstart", outside, true);
+    document.addEventListener("mousedown", outside, true);
+    const onBlur = () => {
+      if (done) return off();
+      // 칩을 누르는 중이면 잠시 기다렸다가, 그래도 포커스가 없으면 끝냄 (칩이 남지 않게)
+      if (opts.hold && opts.hold()) { setTimeout(() => { if (!done && document.activeElement !== inp) onBlur(); }, 350); return; }
+      off(); finish(false);
+    };
+    inp.addEventListener("blur", onBlur);
   }
 
   function focusAddRow() {
@@ -472,10 +506,85 @@
     if (!add) return;
     const c = cat();
     if (c.type === "event") { focusEventAdd(add, c); return; }
+    if (c.type === "check") { openTaskInput(add, c, null); return; }
     startInput(add, "", (val, keep) => {
       if (val) { setItems(c.id, UI.sel, items(c.id, UI.sel).concat([{ id: uid(), t: val }])); haptic(); }
       refresh();
     }, { placeholder: "탭하여 입력" });
+  }
+  // 새로 적은 건 그날 맨 아래 (등록 순서)
+  function insertTask(cid, k, it) {
+    const arr = items(cid, k).slice();
+    arr.push(it); // 등록한 순서대로
+    setItems(cid, k, arr);
+  }
+  // 할일 분류 입력줄: 이름 + 아랫줄 [할일|일정] 칩 (+ 일정이면 기간 선택 칩)
+  // edit: { it, K } 이면 그 항목 편집
+  function openTaskInput(wrap, c, edit) {
+    const it0 = edit ? edit.it : null, K = edit ? edit.K : UI.sel;
+    let mode = it0 && it0.ev ? "ev" : "todo";
+    let rs = it0 && it0.ev && it0.e && it0.e > K ? [K, it0.e] : null;
+    let picking = false, holdUntil = 0;
+    const row = $(".row", wrap);
+    const lead = row.firstElementChild;
+    const side = $(".side", wrap); if (side) side.remove();
+    const chips = document.createElement("div");
+    chips.className = "tchips";
+    const paint = () => {
+      lead.className = mode === "ev" ? "cb lnk" : "cb";
+      lead.innerHTML = mode === "ev" ? "<i></i>" : it0 && it0.d ? IC.checkOn : IC.checkOff;
+      const lbl = rs ? rangeLabel({ s: rs[0], e: rs[1] }) : "";
+      chips.innerHTML = '<span class="tseg"><button data-m="todo" class="' + (mode === "todo" ? "on" : "") + '">할일</button><button data-m="ev" class="' + (mode === "ev" ? "on" : "") + '">약속</button></span>' +
+        (mode === "ev" ? '<span class="mdd tchip"><button class="tl" data-rg>' + (rs ? lbl : "기간 선택") + IC.chev + "</button></span>" + (rs ? '<button class="cx" data-cx aria-label="기간 지우기">' + IC.x + "</button>" : "") : "");
+      chips.classList.toggle("ev", mode === "ev");
+    };
+    paint();
+    wrap.appendChild(chips);
+    startInput(wrap, it0 ? it0.t : "", (val) => {
+      chips.remove();
+      if (edit) {
+        let arr = items(c.id, K);
+        if (!val) { setItems(c.id, K, arr.filter((x) => x.id !== it0.id)); refresh(); return; }
+        const n = Object.assign({}, it0, { t: val });
+        delete n.e; delete n.ev;
+        let start = K;
+        if (mode === "ev") { n.ev = 1; delete n.d; if (rs) { start = rs[0]; if (rs[1] > rs[0]) n.e = rs[1]; } }
+        if (start === K) setItems(c.id, K, arr.map((x) => (x.id === it0.id ? n : x)));
+        else { setItems(c.id, K, arr.filter((x) => x.id !== it0.id)); insertTask(c.id, start, n); }
+      } else if (val) {
+        const n = { id: uid(), t: val };
+        let start = UI.sel;
+        if (mode === "ev") { n.ev = 1; if (rs) { start = rs[0]; if (rs[1] > rs[0]) n.e = rs[1]; } }
+        insertTask(c.id, start, n);
+        haptic();
+      }
+      refresh();
+    }, { placeholder: "탭하여 입력", hold: () => picking || performance.now() < holdUntil });
+    const inp = $("textarea", wrap);
+    // 칩 동작. 아이폰은 터치 시작을 막으면 click이 안 오므로, 할일/약속·×는 터치 시작에서 바로 처리
+    const act = (t) => {
+      if (t.closest("[data-cx]")) { rs = null; paint(); picking = false; inp.focus(); return; }
+      const m = t.closest("[data-m]");
+      if (m) { mode = m.dataset.m; if (mode === "todo") rs = null; paint(); picking = false; holdUntil = performance.now() + 300; inp.focus(); haptic(); return; }
+      if (t.closest("[data-rg]")) {
+        picking = true;
+        inp.blur(); // 시트 위로 커서가 비치지 않게
+        pickRange(rs ? rs[0] : K, rs ? rs[1] : K, (a, b) => { rs = [a, b]; paint(); }, () => { picking = false; inp.focus(); }, false, K);
+      }
+    };
+    let touched = 0;
+    chips.addEventListener("touchstart", (e) => {
+      holdUntil = performance.now() + 800;
+      const t = e.target.closest("[data-m],[data-cx]");
+      if (!t) return;
+      e.preventDefault(); touched = performance.now(); act(t); // 입력칸 포커스·키보드 유지
+    }, { passive: false });
+    chips.addEventListener("mousedown", (e) => { holdUntil = performance.now() + 800; if (e.target.closest("[data-m],[data-cx]")) e.preventDefault(); });
+    chips.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (performance.now() - touched < 800 && e.target.closest("[data-m],[data-cx]")) return; // 터치로 이미 처리
+      act(e.target);
+    });
   }
   // 다음 끼니 기본값: 적은 끼니(아침·점심·저녁) 다음 (없으면 아침, 저녁 뒤는 간식)
   function nextMeal(arr) {
@@ -510,16 +619,23 @@
   }
 
   // 기간 고르기: 시작일 → 끝일 누르고 확인 (같은 날 두 번이면 하루 일정)
-  function pickRange(s0, e0, onOk, onClose, single) {
-    let a = s0, b = e0 > s0 ? e0 : s0, step = 0;
+  // 날짜/기간 고르기 시트
+  // 기간: 기준일(anchor)이 골라져 있고, 다른 날을 누르면 기준일~그날 (앞 날짜면 그날~기준일)
+  //       2일 이상일 때만 '확인'이 켜짐. 바깥(딤)을 누르면 고른 것 없이 닫힘
+  // 날짜(single): 하루 고르고 확인
+  function pickRange(s0, e0, onOk, onClose, single, anchor) {
+    let start = anchor || s0, step = 1; // 기준일이 시작일로 골라진 상태 → 다음 터치는 끝일
+    let a = s0, b = e0 > s0 ? e0 : s0;
+    if (b > a) step = 2;
     let vy = parseKey(a).getFullYear(), vm = parseKey(a).getMonth();
     const box = document.createElement("div");
     box.className = "rpick";
     box.innerHTML = '<div class="dim" data-rx></div><div class="sheet rsheet" role="dialog" aria-label="' + (single ? "날짜 선택" : "기간 선택") + '"><div class="sheet-h"><b>' + (single ? "날짜 선택" : "기간 선택") + "</b></div>" +
       '<div class="rnav"><button class="arr" data-rm="-1" aria-label="이전 달">' + IC.left + '</button><b id="rM"></b><button class="arr" data-rm="1" aria-label="다음 달">' + IC.right + "</button></div>" +
       '<div class="rdh">' + WD.map((w) => "<span>" + w + "</span>").join("") + '</div><div class="rgrid" id="rG"></div>' +
-      '<div class="dlg-btns"><button class="keep" data-rx>취소</button><button class="go" id="rOk">확인</button></div></div>';
+      '<div class="rok"><button class="bigbtn" id="rOk">확인</button></div></div>';
     layer.appendChild(box);
+    const okBtn = $("#rOk", box);
     const paint = () => {
       $("#rM", box).textContent = vy + "년 " + (vm + 1) + "월";
       const lead = new Date(vy, vm, 1).getDay(), n = new Date(vy, vm + 1, 0).getDate();
@@ -531,6 +647,7 @@
         h += '<button class="rd' + cls + '" data-k="' + k + '">' + d + "</button>";
       }
       $("#rG", box).innerHTML = h;
+      okBtn.disabled = !single && !(b > a);
     };
     paint();
     const close = () => { box.remove(); onClose && onClose(); };
@@ -540,10 +657,12 @@
       if (t.dataset.rm) { const d = new Date(vy, vm + +t.dataset.rm, 1); vy = d.getFullYear(); vm = d.getMonth(); paint(); return; }
       if (t.dataset.k) {
         const k = t.dataset.k;
-        if (single || step === 0 || k < a) { a = b = k; step = single ? 0 : 1; } else { b = k; step = 0; }
+        if (single) a = b = k;
+        else if (step === 1) { a = k < start ? k : start; b = k < start ? start : k; step = 2; } // 두 번째 터치: 기간 완성
+        else { start = a = b = k; step = 1; } // 세 번째 터치: 새 시작일
         haptic(); paint(); return;
       }
-      if (t.id === "rOk") { close(); single ? onOk(a) : onOk(a, b); return; }
+      if (t.id === "rOk") { if (t.disabled) return; box.remove(); single ? onOk(a) : onOk(a, b); onClose && onClose(); return; }
       close();
     });
   }
@@ -662,7 +781,7 @@
       save(); haptic(); refresh();
     } else if (act === "edit") {
       // 글자를 누르면: 할일은 완료/미완료, 식단은 반응 없음 (편집은 꾹 눌러서)
-      if (c.type === "check") {
+      if (c.type === "check" && !wrap.dataset.es && !(items(c.id, UI.sel).find((x) => x.id === wrap.dataset.id) || {}).ev) {
         setItems(c.id, UI.sel, items(c.id, UI.sel).map((it) => (it.id === wrap.dataset.id ? Object.assign({}, it, { d: !it.d }) : it)));
         haptic();
         refresh();
@@ -778,6 +897,7 @@
     if (e.pointerType === "mouse" && e.button !== 0) return;
     if (layer.firstChild) return;
     suppressClickUntil = 0;
+    if (e.target.closest(".tchips, .inwrap")) return; // 입력·편집 중인 줄은 밀기/꾹 누르기 없음
     const wrap = e.target.closest(".rowwrap:not(.add):not(.ev)");
     const inEditor = e.target.closest(".ed");
     gesture = { x: e.clientX, y: e.clientY, wrap, axis: null, dx: 0, inEditor, id: e.pointerId };
@@ -883,6 +1003,24 @@
       actionSheet(it.t, acts);
       return;
     }
+    if (c.type === "check") {
+      const K = kOf(wrap);
+      const it = items(c.id, K).find((x) => x.id === id);
+      if (!it) return;
+      const acts = [{ label: "편집", fn: () => openTaskInput(wrap, c, { it, K }) },
+        { label: "날짜 변경", fn: () => pickRange(K, K, (v) => {
+          // 여러 날 일정은 기간 길이를 그대로 두고 옮김
+          const n = Object.assign({}, it);
+          if (n.e) { const d = parseKey(n.e); d.setDate(d.getDate() + Math.round((parseKey(v) - parseKey(K)) / 864e5)); n.e = key(d); }
+          setItems(c.id, K, items(c.id, K).filter((x) => x.id !== id));
+          insertTask(c.id, v, n);
+          refresh(); toast(longDate(v) + "로 옮겼어요");
+        }, null, true) }];
+      if (!wrap.dataset.es && items(c.id, UI.sel).length > 1) acts.push({ label: "순서 변경", fn: openReorder });
+      acts.push({ label: "삭제", red: true, fn: () => confirmDel(it.t, multiDel(it, K) || josa(it.t) + " 삭제할까요?", () => { setItems(c.id, K, items(c.id, K).filter((x) => x.id !== id)); refresh(); }) });
+      actionSheet(it.t, acts);
+      return;
+    }
     const it = items(c.id, UI.sel).find((x) => x.id === id);
     if (!it) return;
     const acts = [{ label: "편집", fn: () => editItem(wrap) }];
@@ -938,7 +1076,7 @@
         card.addEventListener("pointercancel", up);
       });
     });
-    $("#rDim").onclick = () => { setItems(c.id, UI.sel, order.map((i) => arr[i])); layer.innerHTML = ""; refresh(); };
+    $("#rDim").onclick = () => { setItems(c.id, UI.sel, order.map((i) => arr[i])); if (c.type === "check") { S.man = S.man || {}; S.man[UI.sel] = 1; } layer.innerHTML = ""; refresh(); };
   }
 
   function toast(msg) {
@@ -956,7 +1094,6 @@
     { t: "number", name: "숫자", desc: "몸무게처럼 하루에 숫자 하나를 적어요" },
     { t: "record", name: "식단", desc: "아침·점심·저녁·간식을 적고 평가해요" },
     { t: "habit", name: "습관", desc: "이번 달 습관을 정하면 요일대로 달력에 놓여요" },
-    { t: "event", name: "약속", desc: "공휴일이 보이고, 여러 날 약속도 적어요" },
   ];
   // 새 분류 고를 때 보여주는 달력 칸 미리보기 (1일 기준)
   function previewCell(t) {
@@ -978,11 +1115,11 @@
     let html = '<div class="dim" id="sDim"></div><div class="sheet" role="dialog" aria-label="분류">';
     if (mode === "view") {
       html += '<div class="sheet-h"><b>분류</b><button class="pill" id="sEdit">편집</button></div><div class="sheet-l">' +
-        S.cats.map((c) => '<button class="sheet-r' + (c.id === UI.cat ? " on" : "") + '" data-c="' + c.id + '"><span class="sic">' + (TIC[c.type] || TIC.check) + '</span><span class="nm">' + esc(c.name) + "</span>" + (c.id === UI.cat ? IC.check20 : "") + "</button>").join("") + "</div>";
+        S.cats.map((c) => '<button class="sheet-r' + (c.id === UI.cat ? " on" : "") + '" data-c="' + c.id + '"><span class="sic">' + (TIC[c.icon || c.type] || TIC.check) + '</span><span class="nm">' + esc(c.name) + "</span>" + (c.id === UI.cat ? IC.check20 : "") + "</button>").join("") + "</div>";
     } else if (mode === "edit") {
       // 편집: 순서 바꾸기 + 보고 있는 달 기록 비우기 (분류 추가·삭제·이름 바꾸기는 없음)
       html += '<div class="sheet-h"><b>분류 편집</b><button class="pill" id="sDone">완료</button></div><div class="sheet-l" id="elist">' +
-        S.cats.map((c) => '<div class="sheet-r" data-c="' + c.id + '"><span class="sic">' + (TIC[c.type] || TIC.check) + '</span><span class="nm">' + esc(c.name) + '</span><button class="ctrash" data-reset="' + c.id + '" aria-label="' + esc(c.name) + ' 이번 달 기록 비우기">' + IC.reset + '</button><span class="grip" aria-label="순서 바꾸기">' + IC.grip + "</span></div>").join("") +
+        S.cats.map((c) => '<div class="sheet-r" data-c="' + c.id + '"><span class="sic">' + (TIC[c.icon || c.type] || TIC.check) + '</span><span class="nm">' + esc(c.name) + '</span><button class="ctrash" data-reset="' + c.id + '" aria-label="' + esc(c.name) + ' 이번 달 기록 비우기">' + IC.reset + '</button><span class="grip" aria-label="순서 바꾸기">' + IC.grip + "</span></div>").join("") +
         "</div>";
     } else {
       html += '<div class="sheet-h"><div class="hl"><button class="back" id="sBack" aria-label="뒤로">' + IC.back + '</button><b>새 분류</b></div></div><div class="sheet-l">' +
@@ -1576,6 +1713,34 @@
       s.flags.order3 = true;
     }
     s.updatedAt = d.updatedAt || 0;
+    // 약속 분류 → 할일 분류의 '일정'으로 합치기 (한 번만, 합치기 전 상태는 백업)
+    if (!s.flags.merge1) {
+      const evCats = s.cats.filter((c) => c.type === "event");
+      const todo = s.cats.find((c) => c.fixed) || s.cats.find((c) => c.type === "check");
+      if (evCats.length && todo) {
+        try { DB.set("backup-merge1", JSON.parse(JSON.stringify(s))); } catch (e) {}
+        const tb = (s.data[todo.id] = s.data[todo.id] || {});
+        evCats.forEach((ec) => {
+          const eb = s.data[ec.id] || {};
+          Object.keys(eb).forEach((k) => {
+            if (!Array.isArray(eb[k]) || !eb[k].length) return;
+            const moved = eb[k].map((it) => { const n = Object.assign({}, it, { ev: 1 }); delete n.d; return n; });
+            tb[k] = moved.concat(Array.isArray(tb[k]) ? tb[k] : []); // 그날 맨 위에
+          });
+          delete s.data[ec.id]; if (s.rate) delete s.rate[ec.id];
+        });
+        s.cats = s.cats.filter((c) => c.type !== "event");
+        s.updatedAt = Date.now();
+      }
+      s.flags.merge1 = true;
+    }
+    // 합친 분류 이름 '할일' → '일정' (아이콘은 할일 체크 아이콘 그대로)
+    { const t = s.cats.find((c) => c.fixed); if (t) delete t.icon; }
+    if (!s.flags.name3) {
+      const t = s.cats.find((c) => c.fixed);
+      if (t) { if (t.name === "할일") t.name = "일정"; }
+      s.flags.name3 = true;
+    }
     return compact(s);
   }
 

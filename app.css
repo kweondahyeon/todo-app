@@ -15,7 +15,7 @@
   --seg: var(--soft);
   --off: var(--soft);
   --danger: #ff3b30;
-  --red: #ea4b46; --blue: #3b78e7; --evbg: #e9e9ec; --gray2: #aeaeb2;
+  --red: #ea4b46; --blue: var(--ink); --evbg: #e9e9ec; --gray2: #aeaeb2;
   --dim: rgba(0,0,0,.24);
   --memo: #edac00;
   --caret: #0a84ff;
@@ -30,7 +30,7 @@
     --seg: var(--soft);
     --off: var(--soft);
     --danger: #ff453a;
-    --red: #ea4b46; --blue: #6c9cff; --evbg: #2c2c2e; --gray2: #636366;
+    --red: #ea4b46; --blue: var(--ink); --evbg: #2c2c2e; --gray2: #636366;
     --dim: rgba(0,0,0,.6);
   }
 }
@@ -122,7 +122,7 @@ svg { display: block; flex: none; }
 .row.nocheck { padding-left: 20px; }
 .swiping .row { transition: none; }
 .cb { width: 33px; height: 44px; padding: 8px 6px; flex: none; color: var(--ink); }
-.cb .box { width: 21px; height: 28px; border-radius: 7px; box-shadow: inset 0 0 0 1.5px var(--ink); }
+.cb .box { width: 21px; height: 28px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--ink); }
 .rowwrap.add .cb .box, .ed:empty ~ .x { box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb),.1); }
 .cb svg { margin: -8px -6px; }
 .txt { flex: 1; min-width: 0; padding: 12.5px 0; font-size: 16px; line-height: 19px; white-space: pre-wrap; word-break: break-word; }
@@ -413,3 +413,60 @@ svg { display: block; flex: none; }
 .rowwrap.add .cb .ckoff rect { stroke-width: 1; }
 /* 일정은 4px 더 촘촘하게 (32px) */
 .dlg-msg .dsub { display: block; margin-top: 8px; }
+
+/* ---- 할일 + 일정 ---- */
+.cb.lnk, .list:not(.rec) .cb.lnk { width: 33px; padding: 0 6px; display: flex; align-items: center; justify-content: center; }
+.cb.lnk i, .list:not(.rec) .cb.lnk i { flex: none; width: 1.5px; height: 24px; border-radius: 1px; background: var(--ink); }
+.rowwrap.add .cb.lnk i { background: rgba(var(--ink-rgb),.1); }
+.evside { color: var(--ink) !important; }
+.evside b { font-weight: 700; }
+.tchips { display: flex; align-items: center; gap: 8px; padding: 2px 20px 10px 51px; }
+.tseg { display: flex; height: 32px; padding: 2px; border-radius: 100px; background: var(--soft); flex: none; }
+.tseg button { height: 28px; padding: 0 12px; border-radius: 100px; font-size: 15px; font-weight: 700; color: rgba(var(--ink-rgb),.5); }
+.tseg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.tchip { flex: none; margin: 0; }
+.tchip.set { box-shadow: inset 0 0 0 1.2px var(--ink); padding-right: 6px; }
+.tchip .cx { width: 20px; height: 20px; margin-left: 6px; border-radius: 100px; background: var(--soft); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; }
+.ln .mbar, .ln .mck { flex: none; display: block; }
+.ln .mck { margin-right: 2px; }
+.ln .mck path { stroke: var(--surface); }
+.day.sel .ln .mck path { stroke: var(--ink); }
+.rok { padding: 16px 20px 0; }
+.rok .bigbtn { width: 100%; height: 52px; border-radius: 14px; background: var(--ink); color: var(--bg); font-size: 16px; font-weight: 700; }
+.rok .bigbtn:disabled { background: var(--soft); color: rgba(var(--ink-rgb),.3); }
+.tchip { display: inline-flex; align-items: center; padding: 0; }
+.tchip .tl { height: 100%; padding: 0 12px; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
+.tchip.set .tl { padding-right: 4px; }
+.tchip .cx { margin: 0; }
+.tchip::before, .tchip::after { display: none !important; }
+.rowwrap .tchip, .rowwrap.add .tchip { color: var(--ink); }
+
+/* 일정 분류 목록: 할일·약속 모두 왼쪽 정렬, 선/체크박스와 글자 사이 12px, 줄 38px */
+.list:not(.rec) .row { min-height: 38px; }
+.list:not(.rec) .cb { height: 38px; padding: 5px 8px 5px 0; width: 29px; }
+.list:not(.rec) .cb svg { margin: -8px -6px 0 -6px; }
+.list:not(.rec) .cb.lnk { width: 9.5px; padding: 0 8px 0 0; justify-content: flex-start; }
+.list:not(.rec) .txt, .list:not(.rec) .row textarea, .list:not(.rec) .row input { padding: 9.5px 0; }
+.list:not(.rec) .row textarea, .list:not(.rec) .row input { height: 38px; }
+.list:not(.rec) .row .inwrap textarea, .list:not(.rec) .row .inwrap input { padding: 9.5px 0; }
+.list:not(.rec) .side, .list:not(.rec) .diff { padding-top: 10.5px; }
+.list:not(.rec) .delbtn { top: 3px; }
+.tchips { gap: 8px; padding: 2px 20px 10px 47px; }
+.tchips.ev { padding-left: 27.5px; }
+.tchips .cx { width: 20px; height: 20px; margin-left: -4px; border-radius: 100px; background: var(--soft); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.tchip { box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb),.1) !important; padding-right: 0 !important; }
+.tchip .tl { padding: 0 10px 0 12px !important; gap: 5px; }
+.ln .mbar { margin-right: 2px; }
+
+/* 달력 기준(왼쪽 20px)에 맞춤: 체크박스·칩은 20px, 약속 선은 4px 들여쓰기. 글자까지 8px */
+.list:not(.rec) .row { padding-left: 20px; }
+.list:not(.rec) .cb { width: 25px; padding: 5px 4px 5px 0; }
+.list:not(.rec) .cb.lnk { width: 9.5px; padding: 0 4px 0 4px; }
+.tchips, .tchips.ev { padding-left: 20px; }
+.dh span:first-child, .dh span:last-child { font-weight: 500; }
+.rowwrap.numempty .cb.lnk i { background: rgba(var(--ink-rgb),.1); }
+/* 할일/약속 칩: 4px 아래로, TO DO/MEMO 탭과 같은 색, 항목마다 좌우 1px씩 넓게 */
+.tchips, .tchips.ev { padding-top: 6px; }
+.tseg { background: var(--seg); }
+.tseg button { padding: 0 13px; color: var(--ink); }
+.tseg button.on { background: var(--ink); color: var(--bg); box-shadow: none; }
