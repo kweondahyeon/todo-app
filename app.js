@@ -485,7 +485,7 @@
     const page = rowEl.closest(".page");
     if (page && editPage !== page) { editPage = page; editTop = page.scrollTop; }
     if (coarse() && page && !kbOpen()) {
-      const need = rowEl.getBoundingClientRect().bottom + below + 16 - (window.innerHeight - kbGuess);
+      const need = rowEl.getBoundingClientRect().bottom + below + 16 - (window.innerHeight - Math.min(Math.max(kbGuess, 250), window.innerHeight * 0.5));
       if (need > 0) {
         page.style.paddingBottom = "calc(var(--bot) + " + (140 + kbGuess) + "px)";
         page.scrollTop += need; // 커서 넣기 전에 자리를 잡아야 아이폰이 화면을 밀어 올리지 않음
@@ -2117,7 +2117,7 @@
     const type = blkType(blk);
     if (type === "c" || type === "b") { blk.className = "blk t"; caretTo(blk, false); return true; } // 체크·구분점 먼저 해제
     const prev = blk.previousElementSibling;
-    if (!prev) return true;
+    if (!prev) { if (!blk.firstChild) blk.innerHTML = "<br>"; caretTo(blk, false); return true; }
     if (blkType(prev) === "d") { prev.remove(); return true; }
     // 앞 줄과 합침
     const mark = prev.lastChild && prev.lastChild.nodeName === "BR" ? prev.lastChild : null;
@@ -2141,10 +2141,22 @@
   pMemo.addEventListener("keydown", (e) => {
     if (e.isComposing || !e.target.closest || !e.target.closest("#doc")) return;
     // beforeinput이 없는 브라우저용
-    if (e.key === "Backspace" && !("onbeforeinput" in document)) { if (backspace()) { e.preventDefault(); syncFromDOM(); } }
+    if (e.key === "Backspace") {
+      const doc = MDOC();
+      if (doc && doc.children.length === 1 && !doc.textContent) { e.preventDefault(); caretTo(doc.firstElementChild, false); return; }
+      if (!("onbeforeinput" in document) && backspace()) { e.preventDefault(); syncFromDOM(); }
+    }
   });
   // 지우기·드래그 후 구조 정리
-  pMemo.addEventListener("input", () => { const doc = MDOC(); if (doc && Array.from(doc.childNodes).some((n) => n.nodeType !== 1 || n.tagName !== "DIV" || n.querySelector(":scope > div:not(.d)"))) normalizeDoc(); });
+  pMemo.addEventListener("input", () => {
+    const doc = MDOC();
+    if (!doc) return;
+    if (!doc.children.length || Array.from(doc.childNodes).some((n) => n.nodeType !== 1 || n.tagName !== "DIV" || n.querySelector(":scope > div:not(.d)"))) {
+      normalizeDoc();
+      const s = window.getSelection();
+      if (s.rangeCount && !blkOf(s.anchorNode)) caretTo(doc.lastElementChild && blkType(doc.lastElementChild) !== "d" ? doc.lastElementChild : newBlk("t", doc.lastElementChild), true);
+    }
+  });
   pMemo.addEventListener("paste", (e) => {
     if (!e.target.closest || !e.target.closest("#doc")) return;
     e.preventDefault();
@@ -2193,7 +2205,17 @@
     $('[data-tool="check"]', tl).classList.toggle("on", !!bs.length && bs.every((el) => blkType(el) === "c"));
     $('[data-tool="bullet"]', tl).classList.toggle("on", !!bs.length && bs.every((el) => blkType(el) === "b"));
   }
-  document.addEventListener("selectionchange", () => { if (UI.tab === 1) updateTools(); });
+  document.addEventListener("selectionchange", () => {
+    if (UI.tab !== 1) return;
+    const doc = MDOC(), s = window.getSelection();
+    if (doc && s && s.rangeCount && s.isCollapsed && s.anchorNode === doc) {
+      if (!doc.children.length) normalizeDoc();
+      const kid = doc.children[Math.min(s.anchorOffset, doc.children.length - 1)] || doc.lastElementChild;
+      if (kid && blkType(kid) !== "d") caretTo(kid, s.anchorOffset >= doc.children.length);
+      else if (kid) { const n = kid.nextElementSibling || newBlk("t", kid); caretTo(n, false); }
+    }
+    updateTools();
+  });
 
   // 체크박스 자리(줄 왼쪽)를 누르면 체크
   const inCheckZone = (e, x) => { const blk = e.target.closest && e.target.closest("#doc > .blk.c"); if (!blk) return null; const r = blk.getBoundingClientRect(); return x < r.left + 49 ? blk : null; };
@@ -2222,7 +2244,10 @@
       else target = kids.find((x) => x.getBoundingClientRect().bottom > m.y) || kids[kids.length - 1] || newBlk("t");
     }
     e.preventDefault();
-    const need = m.y + 120 - (window.innerHeight - kbGuess);
+    const lineEl = target || (pt && blkOf(pt.startContainer));
+    const lineBottom = lineEl && lineEl.isConnected ? lineEl.getBoundingClientRect().bottom : m.y + 20;
+    const kbH = Math.min(Math.max(kbGuess, 250), window.innerHeight * 0.5);
+    const need = lineBottom + 24 - (window.innerHeight - kbH);
     if (need > 0 && !kbOpen()) {
       const before = pMemo.scrollTop;
       pMemo.scrollTop += need;
