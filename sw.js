@@ -1,5 +1,5 @@
 // 오프라인·빠른 시작용 캐시. 앱을 고치면 VERSION만 올리면 됩니다.
-const VERSION = "todo-v49";
+const VERSION = "todo-v50";
 const FILES = ["./", "index.html", "app.css", "app.js", "config.js", "manifest.webmanifest", "icons/modu-180.png", "icons/modu-192.png", "icons/modu-512.png", "icons/modu-32.png", "icons/modu-64.png"];
 const LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";
 self.addEventListener("install", (e) => {

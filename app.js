@@ -2007,7 +2007,7 @@
     const doc = MDOC();
     if (!doc) return;
     const kids = doc.children;
-    doc.classList.toggle("empty", kids.length === 1 && blkType(kids[0]) === "t" && !kids[0].textContent);
+    doc.classList.toggle("noText", kids.length === 1 && blkType(kids[0]) === "t" && !kids[0].textContent);
   }
   // 브라우저가 지우기·붙이기로 구조를 흐트러뜨려도 줄 단위로 다시 정리
   function normalizeDoc() {

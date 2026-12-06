@@ -562,7 +562,7 @@ input, textarea, [contenteditable] { caret-color: var(--ink); }
 .mdoc .blk.c.done { color: rgba(var(--ink-rgb),.4); }
 .mdoc .blk.d { padding: 18.5px 20px; min-height: 0; }
 .mdoc .blk.d hr { margin: 0; border: 0; height: 1px; background: rgba(var(--ink-rgb),.12); }
-.mdoc.empty .blk:first-child::after { content: "탭하여 입력"; position: absolute; left: 20px; top: 9.5px; color: rgba(var(--ink-rgb),.35); pointer-events: none; }
+.mdoc.noText .blk:first-child::after { content: "탭하여 입력"; position: absolute; left: 20px; top: 9.5px; color: rgba(var(--ink-rgb),.35); pointer-events: none; }
 .mdoc:focus { outline: none; }
 @media (prefers-color-scheme: dark) { .mdoc .blk.c.done::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='28' viewBox='0 0 21 28'%3E%3Cpath d='M15.2 10.6L8.8 17L5.8 14' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); } }
 .mdoc { margin-top: 12px; }
