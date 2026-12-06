@@ -240,7 +240,6 @@
     if (instant) pages.classList.add("instant");
     pages.style.transform = "translateX(" + -50 * i + "%)";
     if (instant) requestAnimationFrame(() => pages.classList.remove("instant"));
-    if (typeof updateFab === "function" && pTodo.innerHTML) updateFab();
     $$(".seg button").forEach((b, j) => { b.classList.toggle("on", j === i); b.setAttribute("aria-selected", j === i ? "true" : "false"); });
     if (document.activeElement && document.activeElement.blur && !instant) document.activeElement.blur();
   }
@@ -269,24 +268,7 @@
       drawCal();
       drawList();
     });
-    updateFab();
   }
-  // 우하단 + 버튼: 일정·식단에서만
-  const fab = document.createElement("button");
-  fab.className = "fab"; fab.id = "fab"; fab.setAttribute("aria-label", "추가");
-  fab.innerHTML = SV(24, 24, '<path d="M12 4.5v15M4.5 12h15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>');
-  app.appendChild(fab);
-  function updateFab() {
-    const t = cat().type;
-    const on = UI.tab === 0 && (t === "check" || t === "record");
-    fab.hidden = !on;
-    pTodo.classList.toggle("hasfab", on);
-  }
-  fab.addEventListener("click", () => {
-    const c = cat();
-    if (c.type === "check") openAddSheet(c, null);
-    else if (c.type === "record") openDietSheet(c, null);
-  });
   const renderCal = () => keepScroll(drawCal);
   const renderList = () => keepScroll(drawList);
   const refresh = () => keepScroll(() => { drawCal(); drawList(); });
@@ -438,13 +420,16 @@
       const meal = curMeal(arr);
       list.classList.add("rec");
       list.innerHTML = arr.map((it) => rowHTML(c, it)).join("") +
+        '<div class="rowwrap add dadd" data-act="dadd"><div class="row nocheck"><button class="mdd" data-mdd aria-haspopup="listbox"><span>' + meal + "</span>" + IC.chev + '</button><div class="txt ph">탭하여 입력</div></div>' +
+        "</div>" +
         '<div class="rateline"><b>오늘 식단은</b><div class="rate-b">' +
         RATES.map((x) => '<button data-act="rate" data-r="' + x[0] + '" class="' + (r === x[0] ? "on" : "") + '" aria-pressed="' + (r === x[0]) + '" aria-label="' + x[1] + '">' + IC[x[0]](16) + "</button>").join("") + "</div></div>";
       return;
     }
     // 앞에서 이어지는 여러 날 일정이 맨 위, 그다음 이날 적은 것 (일정 먼저 → 할일, 직접 바꾼 순서는 그대로)
     const cont = evOn(c.id, UI.sel).filter((x) => x.s !== UI.sel && x.it.ev).map((x) => Object.assign({}, x.it, { __s: x.s }));
-    list.innerHTML = cont.concat(arr).map((it) => rowHTML(c, it)).join("");
+    list.innerHTML = cont.concat(arr).map((it) => rowHTML(c, it)).join("") +
+      '<div class="rowwrap add" data-act="add"><div class="row"><div class="cb">' + IC.checkOff + '</div><div class="txt ph">탭하여 입력</div></div></div>';
   }
 
   function drawHabitList(c, list) {
@@ -460,14 +445,45 @@
       return;
     }
     const rows = dayHabits(c.id, UI.sel);
-    list.innerHTML = rows.map((x) => '<div class="rowwrap habit" data-hid="' + x.h.id + '"><div class="row"><button class="cb hcb" data-act="htoggle" aria-label="완료">' + (x.done ? HC_ON : HC_OFF) + '</button><div class="txt">' + esc(x.h.t) + '</div><span class="side">' + habitLabel(x.h) + "</span></div></div>").join("") +
-      (rows.length ? "" : '<div class="row nocheck"><div class="txt ph">이날은 할 습관이 없어요</div></div>') +
-      '<div class="hedit"><button class="pill" data-act="hsetup">이번 달 습관 편집</button></div>';
+    list.innerHTML = rows.map((x) => '<div class="rowwrap habit" data-hid="' + x.h.id + '"><div class="row"><button class="cb" data-act="htoggle" aria-label="완료">' + (x.done ? IC.checkOn : IC.checkOff) + '</button><div class="txt">' + esc(x.h.t) + "</div></div></div>").join("") +
+      (rows.length ? "" : '<div class="row nocheck" data-act="hsetup"><div class="txt ph">이날은 할 습관이 없어요</div></div>');
   }
 
-  // 습관 체크박스: 동그라미 (가로 크기 그대로, 세로를 가로에 맞춤)
-  const HC_OFF = '<svg class="ckoff" width="33" height="44" viewBox="0 0 33 44" fill="none" aria-hidden="true"><circle cx="16.5" cy="22" r="9.75" stroke="currentColor" stroke-width="1.5"/></svg>';
-  const HC_ON = '<svg width="33" height="44" viewBox="0 0 33 44" fill="none" aria-hidden="true"><circle cx="16.5" cy="22" r="10.5" fill="currentColor"/><path d="M20.7 19.1L15 24.8L12.3 22.1" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--bg)"/></svg>';
+  // ---- 키보드가 올라올 때 화면 전체가 밀려 올라가지 않게 ----
+  // 아이폰은 입력칸이 키보드에 가려질 자리면 화면 전체를 밀어 올림(위 탭이 아래에서 올라붙는 것처럼 보임).
+  // 커서를 넣기 전에 목록을 먼저 올려 두면 밀어 올리지 않음.
+  const coarse = () => !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
+  const kbOpen = () => !!window.visualViewport && window.innerHeight - visualViewport.height > 150;
+  let padPage = null;
+  function clearPadLater() {
+    setTimeout(() => {
+      if (!padPage) return;
+      const a = document.activeElement;
+      if (kbOpen() || (a && a !== document.body && padPage.contains(a))) return clearPadLater();
+      padPage.style.paddingBottom = ""; padPage = null;
+    }, 400);
+  }
+  function noPanFocus(rowEl, inp, below) {
+    const page = rowEl.closest(".page");
+    if (coarse() && page && !kbOpen()) {
+      const need = rowEl.getBoundingClientRect().bottom + below + 16 - (window.innerHeight - kbGuess);
+      if (need > 0) {
+        page.style.paddingBottom = "calc(var(--bot) + " + (140 + kbGuess) + "px)";
+        padPage = page;
+        page.scrollTop += need;
+      }
+    }
+    inp.focus({ preventScroll: true });
+    return clearPadLater;
+  }
+  // 시트 안 입력칸: 키보드 자리에 시트를 미리 올려 두고 커서
+  function noPanSheet(sh, inp) {
+    if (coarse() && !kbOpen()) {
+      sh.style.bottom = kbGuess + "px"; sh.dataset.guess = "1";
+      setTimeout(() => { if (sh.dataset.guess) { delete sh.dataset.guess; sh.style.bottom = ""; } }, 900);
+    }
+    inp.focus({ preventScroll: true });
+  }
 
   // ---- 입력 (여러 줄로 늘어나는 입력칸) ----
   function startInput(rowEl, initial, onCommit, opts) {
@@ -490,10 +506,11 @@
     };
     fit();
     inp.addEventListener("input", fit);
-    inp.focus();
+    const unpad = noPanFocus(rowEl, inp, opts.below || 0);
     try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {}
     let done = false;
     const finish = (keepGoing) => {
+      unpad();
       if (done) return;
       done = true;
       onCommit(inp.value.replace(/\n/g, " ").trim(), keepGoing);
@@ -554,7 +571,7 @@
       lead.innerHTML = mode === "ev" ? "<i></i>" : it0 && it0.d ? IC.checkOn : IC.checkOff;
       const lbl = rs ? rangeLabel({ s: rs[0], e: rs[1] }) : "";
       chips.innerHTML = '<span class="tseg"><button data-m="todo" class="' + (mode === "todo" ? "on" : "") + '">할일</button><button data-m="ev" class="' + (mode === "ev" ? "on" : "") + '">약속</button></span>' +
-        (mode === "ev" ? '<span class="mdd tchip"><button class="tl" data-rg>' + (rs ? lbl : "기간 선택") + IC.chev + "</button></span>" + (rs ? '<button class="cx" data-cx aria-label="기간 지우기">' + IC.x + "</button>" : "") : "");
+        (mode === "ev" ? '<span class="mdd tchip' + (rs ? " set" : "") + '"><button class="tl" data-rg>' + (rs ? lbl : "기간 선택") + IC.chev + "</button></span>" + (rs ? '<button class="cx" data-cx aria-label="기간 지우기">' + IC.x + "</button>" : "") : "");
       chips.classList.toggle("ev", mode === "ev");
     };
     paint();
@@ -578,7 +595,7 @@
         haptic();
       }
       refresh();
-    }, { placeholder: "탭하여 입력", hold: () => picking || performance.now() < holdUntil });
+    }, { placeholder: "탭하여 입력", below: 46, hold: () => picking || performance.now() < holdUntil });
     const inp = $("textarea", wrap);
     // 칩 동작. 아이폰은 터치 시작을 막으면 click이 안 오므로, 할일/약속·×는 터치 시작에서 바로 처리
     const act = (t) => {
@@ -696,110 +713,6 @@
   let kbGuess = 0;
   try { kbGuess = +(localStorage.getItem("kbh") || 0); } catch (e) {}
   if (!kbGuess) kbGuess = Math.round(window.innerHeight * 0.4);
-  function focusInSheet(sh, inp) {
-    if (window.matchMedia && matchMedia("(pointer: coarse)").matches) {
-      sh.style.bottom = kbGuess + "px";
-      sh.dataset.guess = "1";
-      setTimeout(() => { if (sh.dataset.guess) { delete sh.dataset.guess; sh.style.bottom = ""; } }, 900);
-    }
-    inp.focus({ preventScroll: true });
-    try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {}
-  }
-  function openFormSheet(title, okLabel, bodyHTML) {
-    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    const box = document.createElement("div");
-    box.className = "formwrap";
-    box.innerHTML = '<div class="dim" data-fx></div><div class="sheet fsheet" role="dialog" aria-label="' + title + '"><div class="sheet-h"><b>' + title + "</b></div>" +
-      '<div class="fbody">' + bodyHTML + '</div><div class="rok"><button class="bigbtn" id="fOk" disabled>' + okLabel + "</button></div></div>";
-    layer.appendChild(box);
-    const sh = $(".fsheet", box), inp = $("textarea", box), ok = $("#fOk", box);
-    const fit = () => { inp.style.height = "0px"; inp.style.height = Math.min(inp.scrollHeight, 120) + "px"; ok.disabled = !inp.value.trim(); };
-    inp.addEventListener("input", fit);
-    const close = () => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); box.remove(); };
-    $("[data-fx]", box).addEventListener("click", close);
-    return { box, sh, inp, ok, fit, close };
-  }
-  const segHTML = (opts, cur) => '<span class="tseg fseg">' + opts.map((x) => '<button data-v="' + x[0] + '" class="' + (x[0] === cur ? "on" : "") + '">' + x[1] + "</button>").join("") + "</span>";
-
-  // 일정 추가/편집: 할일·약속 + 내용 + 기간
-  function openAddSheet(c, edit) {
-    const it0 = edit ? edit.it : null, K0 = edit ? edit.K : UI.sel;
-    let mode = it0 && it0.ev ? "ev" : "todo";
-    let rs = mode === "todo" ? [K0, K0] : it0 ? [K0, it0.e && it0.e > K0 ? it0.e : K0] : null;
-    const f = openFormSheet(edit ? "일정 편집" : "일정 추가", edit ? "저장" : "추가",
-      '<div class="fseg-w"></div><div class="finbox"><textarea class="fin" rows="1" maxlength="200" enterkeyhint="done" placeholder="내용을 입력하세요"></textarea></div>' +
-      '<button class="fpick" data-pick><span class="fl">기간</span><span class="fv"></span>' + IC.chev + "</button>");
-    const segW = $(".fseg-w", f.box), pv = $(".fv", f.box);
-    const paint = () => {
-      segW.innerHTML = segHTML([["todo", "할일"], ["ev", "약속"]], mode);
-      pv.textContent = rs ? (rs[1] > rs[0] ? rangeLabel({ s: rs[0], e: rs[1] }) : longDate(rs[0])) : "기간 선택";
-      pv.classList.toggle("ph", !rs);
-    };
-    paint();
-    f.inp.value = it0 ? it0.t : "";
-    f.fit();
-    // 칩을 눌러도 키보드가 내려가지 않게
-    keepFocusTap(segW, (e) => {
-      const b = e.target.closest("[data-v]");
-      if (!b || b.dataset.v === mode) return;
-      mode = b.dataset.v;
-      rs = mode === "todo" ? [rs ? rs[0] : K0, rs ? rs[0] : K0] : null; // 약속으로 바꾸면 기간은 비워 둠
-      paint(); haptic();
-    });
-    $("[data-pick]", f.box).addEventListener("click", () => {
-      const had = document.activeElement === f.inp;
-      f.inp.blur();
-      const back = () => { if (had) focusInSheet(f.sh, f.inp); };
-      if (mode === "todo") pickRange(rs[0], rs[0], (v) => { rs = [v, v]; paint(); }, back, true, null, { pop: true });
-      else pickRange(rs ? rs[0] : "", rs ? rs[1] : "", (a, b) => { rs = [a, b]; paint(); }, back, false, rs ? rs[0] : null, { pop: true, free: true });
-    });
-    const submit = () => {
-      const t = f.inp.value.replace(/\n/g, " ").trim();
-      if (!t) return;
-      const n = it0 ? Object.assign({}, it0, { t }) : { id: uid(), t };
-      delete n.e; delete n.ev;
-      const start = rs ? rs[0] : K0;
-      if (mode === "ev") { n.ev = 1; delete n.d; if (rs && rs[1] > rs[0]) n.e = rs[1]; }
-      if (it0) {
-        const arr = items(c.id, K0);
-        if (start === K0) setItems(c.id, K0, arr.map((x) => (x.id === it0.id ? n : x)));
-        else { setItems(c.id, K0, arr.filter((x) => x.id !== it0.id)); insertTask(c.id, start, n); }
-      } else insertTask(c.id, start, n);
-      f.close(); haptic(); refresh();
-      if (start !== UI.sel) toast(longDate(start) + (it0 ? "로 옮겼어요" : "에 추가했어요"));
-    };
-    f.ok.addEventListener("click", submit);
-    f.inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); submit(); } });
-    focusInSheet(f.sh, f.inp);
-  }
-
-  // 식단 추가/편집: 끼니 + 내용
-  function openDietSheet(c, it0) {
-    let meal = it0 ? it0.meal || "간식" : curMeal(items(c.id, UI.sel));
-    const f = openFormSheet(it0 ? "식단 편집" : "식단 추가", it0 ? "저장" : "추가",
-      '<div class="fseg-w"></div><div class="finbox"><textarea class="fin" rows="1" maxlength="200" enterkeyhint="done" placeholder="무엇을 먹었나요?"></textarea></div>');
-    const segW = $(".fseg-w", f.box);
-    const paint = () => { segW.innerHTML = segHTML(MEALS.map((m) => [m, m]), meal); };
-    paint();
-    f.inp.value = it0 ? it0.t : "";
-    f.fit();
-    keepFocusTap(segW, (e) => { const b = e.target.closest("[data-v]"); if (!b || b.dataset.v === meal) return; meal = b.dataset.v; paint(); haptic(); });
-    const submit = () => {
-      const t = f.inp.value.replace(/\n/g, " ").trim();
-      if (!t) return;
-      let arr = items(c.id, UI.sel);
-      if (it0) {
-        const n = Object.assign({}, it0, { t, meal });
-        arr = meal === it0.meal ? arr.map((x) => (x.id === it0.id ? n : x)) : insertMeal(arr.filter((x) => x.id !== it0.id), n);
-      } else { arr = insertMeal(arr, { id: uid(), t, meal }); UI.dmeal = null; }
-      setItems(c.id, UI.sel, arr);
-      f.close(); haptic(); refresh();
-    };
-    f.ok.addEventListener("click", submit);
-    f.inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); submit(); } });
-    focusInSheet(f.sh, f.inp);
-  }
-
   function focusDietAdd() {
     const add = $("#list .rowwrap.dadd");
     if (!add) return;
@@ -872,6 +785,8 @@
     if (performance.now() < suppressClickUntil) return;
     let t = e.target.closest("[data-act],[data-day]");
     // 등록된 줄을 탭하면 편집창 (체크박스·끼니 칩·삭제 버튼은 제외)
+    const hw = e.target.closest(".rowwrap.habit");
+    if (hw && !e.target.closest("[data-act=htoggle]")) { openHabitSetup(); return; }
     const rw = e.target.closest(".rowwrap[data-id]");
     if (rw && rw.dataset.id !== "__num" && !(t && /^(toggle|askdel)$/.test(t.dataset.act)) && !e.target.closest("[data-mdd]")) {
       if (rw.classList.contains("open")) { closeSwipe(); return; }
@@ -882,7 +797,6 @@
     const c = cat();
     if (t.dataset.day) {
       const dk = t.dataset.day;
-      if (t.classList.contains("out")) { slideMonth(dk < UI.sel ? -1 : 1, dk); return; } // 앞뒤 달 칸: 그 달로 넘어가며 그날 선택
       UI.sel = dk;
       refresh();
       return;
@@ -1076,8 +990,8 @@
       if (far !== !!g.far) { g.far = far; if (far) haptic(); }
     } else if (g.mode === "month" && g.cal) {
       // 손가락을 그대로 따라오게
-      g.cal.style.transform = "translateX(" + dx * 0.85 + "px)";
-      g.cal.style.opacity = String(1 - Math.min(Math.abs(dx) / pager.clientWidth, 1) * 0.5);
+      g.cal.style.transform = "translateX(" + dx * 0.4 + "px)";
+      g.cal.style.opacity = String(1 - Math.min(Math.abs(dx) / pager.clientWidth, 1) * 0.3);
     }
   });
   pager.addEventListener("touchmove", (e) => { if (gesture && gesture.axis === "x" && gesture.mode) e.preventDefault(); }, { passive: false });
@@ -1115,21 +1029,21 @@
       const nc = $("#cal");
       if (!nc) { sliding = false; return; }
       nc.classList.add("drag");
-      nc.style.transform = "translateX(" + go * w * 0.45 + "px)";
+      nc.style.transform = "translateX(" + go * w * 0.12 + "px)";
       nc.style.opacity = "0";
       nc.getBoundingClientRect();
       nc.classList.remove("drag");
       nc.classList.add("slidein");
       nc.style.transform = ""; nc.style.opacity = "";
-      setTimeout(() => { nc.classList.remove("slidein"); sliding = false; }, 380);
+      setTimeout(() => { nc.classList.remove("slidein"); sliding = false; }, 220);
     };
     if (!cal) { swap(); return; }
     sliding = true;
     cal.classList.remove("drag");
     cal.classList.add("slideout");
-    cal.style.transform = "translateX(" + -go * w * 0.45 + "px)";
+    cal.style.transform = "translateX(" + -go * w * 0.12 + "px)";
     cal.style.opacity = "0";
-    setTimeout(swap, 150);
+    setTimeout(swap, 90);
   }
   function closeOthers(keep) { $$(".rowwrap.open").forEach((w) => { if (w !== keep) shutRow(w); }); }
   pager.addEventListener("pointerup", endGesture);
@@ -1178,8 +1092,13 @@
       const K = kOf(wrap);
       const it = items(c.id, K).find((x) => x.id === id);
       if (!it) return;
-      const acts = [{ label: "편집", fn: () => openAddSheet(c, { it, K }) },
-        { label: "날짜 변경", fn: () => pickRange(K, K, (v) => {
+      const acts = [{ label: "편집", fn: () => openTaskInput(wrap, c, { it, K }) },
+        { label: "날짜 변경", fn: () => it.ev ? pickRange(K, it.e && it.e > K ? it.e : K, (s0, e0) => {
+          const n = Object.assign({}, it); delete n.e; if (e0 > s0) n.e = e0;
+          if (s0 === K) setItems(c.id, K, items(c.id, K).map((x) => (x.id === id ? n : x)));
+          else { setItems(c.id, K, items(c.id, K).filter((x) => x.id !== id)); insertTask(c.id, s0, n); }
+          refresh(); toast(e0 > s0 ? rangeLabel({ s: s0, e: e0 }) + "로 바꿨어요" : longDate(s0) + "로 옮겼어요");
+        }, null, false, K, { free: true }) : pickRange(K, K, (v) => {
           // 여러 날 일정은 기간 길이를 그대로 두고 옮김
           const n = Object.assign({}, it);
           if (n.e) { const d = parseKey(n.e); d.setDate(d.getDate() + Math.round((parseKey(v) - parseKey(K)) / 864e5)); n.e = key(d); }
@@ -1194,7 +1113,7 @@
     }
     const it = items(c.id, UI.sel).find((x) => x.id === id);
     if (!it) return;
-    const acts = [{ label: "편집", fn: () => (c.type === "record" ? openDietSheet(c, it) : editItem(wrap)) }];
+    const acts = [{ label: "편집", fn: () => editItem(wrap) }];
     if (c.type !== "record") acts.push({ label: "날짜 변경", fn: () => pickRange(UI.sel, UI.sel, (v) => moveItem(c, id, v), null, true) });
     if (items(c.id, UI.sel).length > 1) acts.push({ label: "순서 변경", fn: openReorder });
     acts.push({ label: "삭제", red: true, fn: () => confirmDel(it.t, josa(it.t) + " 삭제할까요?", () => { setItems(c.id, UI.sel, items(c.id, UI.sel).filter((x) => x.id !== id)); refresh(); }) });
@@ -1537,7 +1456,12 @@
         inp.addEventListener("input", () => (draft.t = inp.value));
         inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); commit(true); } });
         inp.addEventListener("blur", () => { if (draft && !dead) commit(false); });
-        if (focusDraft) inp.focus();
+        if (focusDraft) {
+          const sh = box.closest(".sheet"), sc = box.closest(".sheet-l");
+          noPanSheet(sh, inp);
+          const toEnd = () => { if (sc && inp.isConnected) sc.scrollTop = sc.scrollHeight; };
+          toEnd(); [60, 300, 600].forEach((t) => setTimeout(toEnd, t));
+        }
       }
     };
     // 아직 습관이 없으면 바로 이름 칸에 커서 (습관 추가를 안 눌러도 됨)
@@ -2213,7 +2137,7 @@
     root.setProperty("--vvtop", top + "px");
     root.setProperty("--kb", Math.max(0, Math.round(window.innerHeight - h - top)) + "px");
     const kb = Math.max(0, Math.round(window.innerHeight - h - top));
-    if (kb > 150) { if (Math.abs(kb - kbGuess) > 4) { kbGuess = kb; try { localStorage.setItem("kbh", kb); } catch (e) {} } $$(".fsheet[data-guess]").forEach((x) => { delete x.dataset.guess; x.style.bottom = ""; }); }
+    if (kb > 150) { if (Math.abs(kb - kbGuess) > 4) { kbGuess = kb; try { localStorage.setItem("kbh", kb); } catch (e) {} } $$(".sheet[data-guess]").forEach((x) => { delete x.dataset.guess; x.style.bottom = ""; }); }
     if (lastVVH && h < lastVVH - 80) setTimeout(keepCaretVisible, 60);
     lastVVH = h;
   }
