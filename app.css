@@ -95,7 +95,8 @@ svg { display: block; flex: none; }
 .num.today span { position: relative; display: inline-block; }
 .num.today span::after { content: ""; position: absolute; left: 0; right: -0.3px; bottom: -1px; height: 1.5px; background: currentColor; }
 .mark { padding-top: 3px; }
-.pv { display: flex; flex-direction: column; gap: 1px; min-width: 0; margin-right: -4px; }
+.pv { display: flex; flex-direction: column; gap: 1px; min-width: 0; margin: -1px -4px 0 0; }
+.pv .more { margin-right: 2px; }
 .ln i { text-overflow: clip !important; }
 .ln { display: flex; align-items: center; height: 10px; min-width: 0; }
 .ln svg { margin-right: 1px; }

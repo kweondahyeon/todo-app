@@ -302,7 +302,7 @@
       const BAR = '<svg width="4" height="10" viewBox="0 0 4 10" fill="none" aria-hidden="true"><path d="M1 2L1 9" stroke="currentColor" stroke-width="1.2"/></svg>';
       // 여러 날 일정은 칸마다 "이름(몇째 날)" — 이름이 길어도 (2)는 잘리지 않게 따로
       const lines = (hn ? ['<div class="ln hl"><i>' + esc(hn) + "</i></div>"] : []).concat(
-        evs.map((x) => '<div class="ln">' + BAR + "<i>" + esc(x.it.t) + "</i></div>"));
+        evs.map((x) => '<div class="ln">' + (x.s === x.e ? "" : BAR) + "<i>" + esc(x.it.t) + "</i></div>")); // 왼쪽 선은 여러 날 약속에만
       if (lines.length) inner = '<div class="pv">' + (lines.length >= 4 ? lines.slice(0, 2).join("") + '<div class="more">+' + (lines.length - 2) + "</div>" : lines.join("")) + "</div>";
     } else if (c.type === "habit") {
       const list = dayHabits(c.id, k);
@@ -362,7 +362,7 @@
     else if (c.type === "record") lead = '<button class="mdd" data-mdd aria-haspopup="listbox"><span>' + esc(it.meal || "끼니") + "</span>" + IC.chev + "</button>";
     const ev = c.type === "event";
     const x = ev && it.__s ? { s: it.__s, e: it.e && it.e > it.__s ? it.e : it.__s } : ev ? { s: UI.sel, e: it.e && it.e > UI.sel ? it.e : UI.sel } : null;
-    const side = x && x.s !== x.e ? '<span class="side">' + (Math.round((parseKey(UI.sel) - parseKey(x.s)) / 864e5) + 1) + "/" + spanDays(x) + "일차 (" + shortDate(x.s) + " ~ " + shortDate(x.e) + ")</span>" : "";
+    const side = x && x.s !== x.e ? '<span class="side">' + "<b>" + (Math.round((parseKey(UI.sel) - parseKey(x.s)) / 864e5) + 1) + "</b> / " + spanDays(x) + "일차</span>" : "";
     return '<div class="rowwrap' + (it.__s ? " cont" : "") + '" data-id="' + it.id + '"' + (it.__s ? ' data-es="' + it.__s + '"' : "") + ">" + delbg + '<div class="row' + (c.type === "check" || ev ? "" : " nocheck") + '">' + lead + '<div class="txt" data-act="edit">' + esc(it.t) + "</div>" + side + "</div></div>";
   }
 
