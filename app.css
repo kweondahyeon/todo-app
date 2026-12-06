@@ -566,3 +566,5 @@ input, textarea, [contenteditable] { caret-color: var(--ink); }
 .mdoc:focus { outline: none; }
 @media (prefers-color-scheme: dark) { .mdoc .blk.c.done::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='28' viewBox='0 0 21 28'%3E%3Cpath d='M15.2 10.6L8.8 17L5.8 14' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); } }
 .mdoc { margin-top: 12px; }
+/* 구분선: 빈 줄처럼 보이지 않게 얇은 간격 */
+.mdoc .blk.d { padding: 9px 20px; min-height: 0; }

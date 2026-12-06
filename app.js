@@ -2161,10 +2161,17 @@
     if (!bs.length) { caretTo(doc.lastElementChild && blkType(doc.lastElementChild) !== "d" ? doc.lastElementChild : newBlk("t"), true); bs = selBlocks(); }
     if (k === "bold") { document.execCommand("bold"); updateTools(); syncFromDOM(); return; }
     if (k === "divider") {
-      const last = bs[bs.length - 1];
-      const d = newBlk("d", last);
-      const t = newBlk("t", d);
-      caretTo(t, false);
+      const cur = bs[bs.length - 1];
+      const sel = window.getSelection();
+      const r0 = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+      // 커서가 줄 맨 앞(또는 빈 줄)이면 그 줄 위에, 아니면 그 줄 아래에 선만 넣음. 커서는 그대로
+      const atStart = blkType(cur) !== "d" && (!cur.textContent || (r0 && r0.collapsed && blkOf(r0.startContainer) === cur && atBlockStart(cur, r0)));
+      if (atStart) cur.before(newBlk("d"));
+      else {
+        const d = newBlk("d", cur);
+        if (!d.nextElementSibling) newBlk("t", d); // 맨 끝이면 이어 쓸 줄 하나
+      }
+      if (r0) { sel.removeAllRanges(); sel.addRange(r0); }
       syncFromDOM(); updateTools();
       return;
     }
@@ -2204,10 +2211,18 @@
     const m = mtap; mtap = null;
     const doc = MDOC();
     if (!m || !doc || document.activeElement === doc || performance.now() - m.t > 400) return;
-    if (e.target.closest(".blk.d")) return;
-    const pt = document.caretRangeFromPoint ? document.caretRangeFromPoint(m.x, m.y) : null;
+    // 커서 넣을 줄: 구분선을 누르면 바로 아래 줄, 글 밖(빈 곳)을 누르면 가장 가까운 줄
+    let pt = document.caretRangeFromPoint ? document.caretRangeFromPoint(m.x, m.y) : null;
+    let target = null;
+    const dEl = e.target.closest && e.target.closest(".blk.d");
+    if (dEl || !pt || !blkOf(pt.startContainer) || blkType(blkOf(pt.startContainer)) === "d") {
+      pt = null;
+      const kids = Array.from(doc.children).filter((x) => blkType(x) !== "d");
+      if (dEl) { let n = dEl.nextElementSibling; while (n && blkType(n) === "d") n = n.nextElementSibling; target = n || newBlk("t", doc.lastElementChild); }
+      else target = kids.find((x) => x.getBoundingClientRect().bottom > m.y) || kids[kids.length - 1] || newBlk("t");
+    }
     e.preventDefault();
-    const need = m.y + 48 - (window.innerHeight - kbGuess);
+    const need = m.y + 120 - (window.innerHeight - kbGuess);
     if (need > 0 && !kbOpen()) {
       const before = pMemo.scrollTop;
       pMemo.scrollTop += need;
@@ -2217,7 +2232,7 @@
     } else doc.focus({ preventScroll: true });
     const s = window.getSelection();
     if (pt && doc.contains(pt.startContainer)) { s.removeAllRanges(); s.addRange(pt); }
-    else caretTo(doc.lastElementChild, true);
+    else caretTo(target || doc.lastElementChild, !dEl);
   }, { passive: false });
   pMemo.addEventListener("mousedown", (e) => { const cz = inCheckZone(e, e.clientX); if (cz) { e.preventDefault(); toggleCheck(cz); } });
   // 편집 영역 밖 빈 곳을 누르면 마지막 줄 끝으로
@@ -2244,6 +2259,7 @@
   function fitViewport() {
     const v = window.visualViewport;
     if (!v) return;
+    if (v.offsetTop > 0 && (window.scrollY || document.documentElement.scrollTop)) { window.scrollTo(0, 0); setTimeout(keepCaretVisible, 30); }
     const h = Math.round(v.height), top = Math.max(0, Math.round(v.offsetTop));
     const root = document.documentElement.style;
     root.setProperty("--vvh", h + "px");
