@@ -2210,7 +2210,7 @@
   pMemo.addEventListener("touchend", (e) => {
     const m = mtap; mtap = null;
     const doc = MDOC();
-    if (!m || !doc || document.activeElement === doc || performance.now() - m.t > 400) return;
+    if (!m || !doc || (document.activeElement === doc && kbOpen()) || performance.now() - m.t > 400) return;
     // 커서 넣을 줄: 구분선을 누르면 바로 아래 줄, 글 밖(빈 곳)을 누르면 가장 가까운 줄
     let pt = document.caretRangeFromPoint ? document.caretRangeFromPoint(m.x, m.y) : null;
     let target = null;
@@ -2259,8 +2259,10 @@
   function fitViewport() {
     const v = window.visualViewport;
     if (!v) return;
-    if (v.offsetTop > 0 && (window.scrollY || document.documentElement.scrollTop)) { window.scrollTo(0, 0); setTimeout(keepCaretVisible, 30); }
+    if (v.offsetTop > 0 && (window.scrollY || document.documentElement.scrollTop)) { window.scrollTo(0, 0); clearTimeout(fitViewport._t); fitViewport._t = setTimeout(keepCaretVisible, 40); }
     const h = Math.round(v.height), top = Math.max(0, Math.round(v.offsetTop));
+    if (fitViewport._k === h + ":" + top) return;
+    fitViewport._k = h + ":" + top;
     const root = document.documentElement.style;
     root.setProperty("--vvh", h + "px");
     root.setProperty("--vvtop", top + "px");
@@ -2282,12 +2284,26 @@
       const s = window.getSelection();
       if (s && s.rangeCount) { const rs = s.getRangeAt(0).getClientRects(); if (rs.length) rect = rs[rs.length - 1]; }
     }
-    if (!rect || (!rect.top && !rect.bottom)) rect = (a.closest(".blk") || a.closest(".rowwrap") || a).getBoundingClientRect();
+    if (!rect || (!rect.top && !rect.bottom)) {
+      // 빈 줄(구분선 아래 새 줄 등)은 커서 위치가 안 잡히므로 그 줄 자체를 기준으로 (메모 전체를 기준으로 하면 화면이 한참 밀려 올라감)
+      const s = window.getSelection();
+      const n = s && s.rangeCount ? s.getRangeAt(0).startContainer : null;
+      const el = n && (n.nodeType === 1 ? (n.childNodes[s.getRangeAt(0).startOffset] && n.childNodes[s.getRangeAt(0).startOffset].nodeType === 1 ? n.childNodes[s.getRangeAt(0).startOffset] : n) : n.parentElement);
+      const line = el && el.closest ? el.closest("#doc > .blk, .blk, .rowwrap") : null;
+      if (!line && isEd) return;
+      rect = (line || a.closest(".rowwrap") || a).getBoundingClientRect();
+    }
     const pr = page.getBoundingClientRect();
     const vv = window.visualViewport;
     const bottomGap = rect.bottom - ((vv ? vv.offsetTop + vv.height : pr.bottom) - 24); // 높이가 바뀌는 중이어도 최종 화면 기준
     if (bottomGap > 0) glideTo(page, page.scrollTop + bottomGap);
   }
+  // 키보드가 열리고 닫히는 동안엔 매 프레임 화면 위치를 맞춰, 탭이 늦게 따라붙지 않게
+  let vvLoopUntil = 0;
+  function vvLoop() { fitViewport(); if (performance.now() < vvLoopUntil) requestAnimationFrame(vvLoop); }
+  const kickVV = () => { const go = performance.now() >= vvLoopUntil; vvLoopUntil = performance.now() + 900; if (go) requestAnimationFrame(vvLoop); };
+  document.addEventListener("focusin", kickVV);
+  document.addEventListener("focusout", kickVV);
   if (window.visualViewport) {
     visualViewport.addEventListener("resize", fitViewport);
     visualViewport.addEventListener("scroll", fitViewport);
