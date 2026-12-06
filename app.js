@@ -706,21 +706,71 @@
       $("#rM", box).textContent = vy + "년 " + (vm + 1) + "월";
       const lead = new Date(vy, vm, 1).getDay(), n = new Date(vy, vm + 1, 0).getDate();
       let h = "";
-      for (let i = 0; i < lead; i++) h += "<span></span>";
-      for (let d = 1; d <= n; d++) {
-        const k = key(new Date(vy, vm, d));
-        const cls = (k === a || k === b ? " end" : "") + (k > a && k < b ? " mid" : "") + (k === a && b > a ? " st" : "") + (k === b && b > a ? " en" : "") + (holiday(k) ? " hol" : "");
-        h += '<button class="rd' + cls + '" data-k="' + k + '">' + d + "</button>";
-      }
+      // 앞뒤 빈칸은 지난달·다음달 날짜를 흐리게 (눌러서 고를 수 있음)
+      const cell = (dt, out) => {
+        const k = key(dt);
+        const cls = (k === a || k === b ? " end" : "") + (k > a && k < b ? " mid" : "") + (k === a && b > a ? " st" : "") + (k === b && b > a ? " en" : "") + (holiday(k) ? " hol" : "") + (out ? " out" : "");
+        return '<button class="rd' + cls + '" data-k="' + k + '">' + dt.getDate() + "</button>";
+      };
+      for (let i = lead; i > 0; i--) h += cell(new Date(vy, vm, 1 - i), true);
+      for (let d = 1; d <= n; d++) h += cell(new Date(vy, vm, d), false);
+      for (let d = 1; (lead + n + d - 1) % 7; d++) h += cell(new Date(vy, vm + 1, d), true);
       $("#rG", box).innerHTML = h;
       okBtn.disabled = o.free ? !a : !single && !(b > a);
     };
     paint();
     const close = () => { box.remove(); onClose && onClose(); };
+    // 달 넘기기: 바닥 달력과 같은 움직임 (스와이프·화살표)
+    const grid = $("#rG", box);
+    let busy = false, noClickUntil = 0;
+    const slide = (go) => {
+      if (busy) return;
+      busy = true;
+      const w = grid.clientWidth;
+      grid.style.transition = "transform .09s ease-in, opacity .09s linear";
+      grid.style.transform = "translateX(" + -go * w * 0.12 + "px)"; grid.style.opacity = "0";
+      setTimeout(() => {
+        const d = new Date(vy, vm + go, 1); vy = d.getFullYear(); vm = d.getMonth(); paint();
+        grid.style.transition = "none";
+        grid.style.transform = "translateX(" + go * w * 0.12 + "px)";
+        grid.getBoundingClientRect();
+        grid.style.transition = "transform .2s cubic-bezier(.2,.8,.2,1), opacity .18s ease-out";
+        grid.style.transform = ""; grid.style.opacity = "";
+        setTimeout(() => { busy = false; }, 200);
+      }, 90);
+    };
+    let sw = null;
+    grid.addEventListener("pointerdown", (e) => { sw = { x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId }; });
+    grid.addEventListener("pointermove", (e) => {
+      if (!sw) return;
+      const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+      if (!sw.on) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }
+        if (Math.abs(dx) < 10) return;
+        sw.on = true; grid.style.transition = "none";
+        try { grid.setPointerCapture(sw.id); } catch (err) {}
+      }
+      sw.dx = dx;
+      grid.style.transform = "translateX(" + dx * 0.4 + "px)";
+      grid.style.opacity = String(1 - Math.min(Math.abs(dx) / grid.clientWidth, 1) * 0.3);
+    });
+    const swEnd = () => {
+      if (!sw) return;
+      const g = sw; sw = null;
+      if (!g.on) return;
+      noClickUntil = performance.now() + 350;
+      const go = Math.abs(g.dx) > 50 ? (g.dx < 0 ? 1 : -1) : 0;
+      if (go) { haptic(); slide(go); return; }
+      grid.style.transition = "transform .2s cubic-bezier(.2,.8,.2,1), opacity .2s";
+      grid.style.transform = ""; grid.style.opacity = "";
+    };
+    grid.addEventListener("pointerup", swEnd);
+    grid.addEventListener("pointercancel", swEnd);
     box.addEventListener("click", (e) => {
+      if (performance.now() < noClickUntil) return;
       const t = e.target.closest("[data-k],[data-rm],[data-rx],#rOk");
       if (!t) return;
-      if (t.dataset.rm) { const d = new Date(vy, vm + +t.dataset.rm, 1); vy = d.getFullYear(); vm = d.getMonth(); paint(); return; }
+      if (t.dataset.rm) { slide(+t.dataset.rm); return; }
       if (t.dataset.k) {
         const k = t.dataset.k;
         if (single) a = b = k;
@@ -1147,6 +1197,15 @@
   }
 
   // ---- 순서 변경 ----
+  // 순서 바꾸기 카드: 원래 줄 그대로 복사 (체크박스·선·글자 위치가 바뀌지 않게)
+  function liftRow(w) {
+    const x = w.cloneNode(true);
+    x.classList.remove("open", "swiping", "rowdrag");
+    x.removeAttribute("data-act");
+    $$(".delbg", x).forEach((d) => d.remove());
+    const r = x.querySelector(".row"); r.style.transform = "";
+    return x.outerHTML;
+  }
   function openReorder() {
     const c = cat();
     const arr = items(c.id, UI.sel).slice();
@@ -1155,7 +1214,7 @@
     const rects = wraps.map((w) => w.getBoundingClientRect());
     const top0 = rects[0].top + 2;
     const hs = rects.map((r) => r.height - 4);
-    layer.innerHTML = '<div class="dim" id="rDim"></div>' + arr.map((it, i) => '<div class="lift moving" data-i="' + i + '" style="top:' + (rects[i].top + 2) + "px;height:" + hs[i] + 'px;touch-action:none"><div class="' + ($("#list").classList.contains("rec") ? "list rec" : "") + '">' + wraps[i].querySelector(".row").outerHTML + '</div><span class="grip">' + IC.grip + "</span></div>").join("");
+    layer.innerHTML = '<div class="dim" id="rDim"></div>' + arr.map((it, i) => '<div class="lift moving" data-i="' + i + '" style="top:' + (rects[i].top + 2) + "px;height:" + hs[i] + 'px;touch-action:none"><div class="list' + ($("#list").classList.contains("rec") ? " rec" : "") + '">' + liftRow(wraps[i]) + '</div><span class="grip">' + IC.grip + "</span></div>").join("");
     $$(".lift .row", layer).forEach((r) => (r.style.transform = ""));
     const cards = $$(".lift", layer);
     let order = arr.map((_, i) => i);
