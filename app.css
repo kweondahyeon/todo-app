@@ -470,3 +470,5 @@ svg { display: block; flex: none; }
 .tseg { background: var(--seg); }
 .tseg button { padding: 0 13px; color: var(--ink); }
 .tseg button.on { background: var(--ink); color: var(--bg); box-shadow: none; }
+/* 달력 칸 할일 목록: 좌우 여백이 같아 보이게 왼쪽으로 2px */
+.pv.pvt { margin-left: -2px; }

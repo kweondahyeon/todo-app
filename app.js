@@ -293,7 +293,7 @@
       has = arr.length > 0;
       const lines = (hn ? ['<div class="ln hl"><i>' + esc(hn) + "</i></div>"] : []).concat(arr.map((it) =>
         '<div class="ln">' + (it.ev ? MINI_BAR : it.d ? MINI_ON : MINI_OFF) + "<i>" + esc(it.t) + "</i></div>"));
-      if (lines.length) inner = '<div class="pv">' + (lines.length >= 4 ? lines.slice(0, 2).join("") + '<div class="more">+' + (lines.length - 2) + "</div>" : lines.join("")) + "</div>";
+      if (lines.length) inner = '<div class="pv pvt">' + (lines.length >= 4 ? lines.slice(0, 2).join("") + '<div class="more">+' + (lines.length - 2) + "</div>" : lines.join("")) + "</div>";
     } else if (c.type === "number") {
       has = b !== undefined && b !== null && b !== "";
       if (has) { inner = '<div class="val">' + esc(b) + "</div>"; cls = " numc"; }
@@ -308,7 +308,7 @@
       // 여러 날 일정은 칸마다 "이름(몇째 날)" — 이름이 길어도 (2)는 잘리지 않게 따로
       const lines = (hn ? ['<div class="ln hl"><i>' + esc(hn) + "</i></div>"] : []).concat(
         evs.map((x) => '<div class="ln">' + (x.s === x.e ? "" : BAR) + "<i>" + esc(x.it.t) + "</i></div>")); // 왼쪽 선은 여러 날 약속에만
-      if (lines.length) inner = '<div class="pv">' + (lines.length >= 4 ? lines.slice(0, 2).join("") + '<div class="more">+' + (lines.length - 2) + "</div>" : lines.join("")) + "</div>";
+      if (lines.length) inner = '<div class="pv pvt">' + (lines.length >= 4 ? lines.slice(0, 2).join("") + '<div class="more">+' + (lines.length - 2) + "</div>" : lines.join("")) + "</div>";
     } else if (c.type === "habit") {
       const list = dayHabits(c.id, k);
       if (list.length) {
