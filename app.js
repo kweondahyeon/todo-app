@@ -366,8 +366,7 @@
     startInput(add, "", (val, keep) => {
       if (val) { setItems(c.id, UI.sel, insertMeal(items(c.id, UI.sel), { id: uid(), t: val, meal: curMeal(items(c.id, UI.sel)) })); UI.dmeal = null; haptic(); }
       refresh();
-      if (val && keep) focusDietAdd();
-    }, { placeholder: "탭하여 입력", next: true });
+    }, { placeholder: "탭하여 입력" });
   }
   // 끼니 고르기: 아이폰 기본 액션 시트처럼. 입력 중이어도 키보드가 내려가지 않게 터치를 직접 처리
   let mctx = null;
@@ -393,7 +392,10 @@
     mctx = { wrap, chip };
     chip.classList.add("open");
     haptic();
-    layer.innerHTML = '<div class="dim" data-mx></div><div class="asheet" role="dialog" aria-label="끼니"><div class="agroup"><div class="atitle">끼니</div>' +
+    const it = wrap.dataset.id ? items(cat().id, UI.sel).find((x) => x.id === wrap.dataset.id) : null;
+    const typing = $("textarea", wrap);
+    const title = it ? it.t : typing && typing.value.trim() ? typing.value.trim() : "끼니";
+    layer.innerHTML = '<div class="dim" data-mx></div><div class="asheet" role="dialog" aria-label="끼니"><div class="agroup"><div class="atitle">' + esc(title) + "</div>" +
       MEALS.map((x) => '<button class="abtn' + (x === cur ? " cur" : "") + '" data-mopt="' + x + '">' + x + "</button>").join("") +
       '</div><div class="agroup"><button class="abtn cancel" data-mx>취소</button></div></div>';
   }
@@ -467,27 +469,43 @@
       if (r[UI.sel] === t.dataset.r) delete r[UI.sel]; else r[UI.sel] = t.dataset.r;
       save(); haptic(); refresh();
     } else if (act === "edit") {
-      const id = wrap.dataset.id;
-      const it = items(c.id, UI.sel).find((x) => x.id === id);
-      if (!it) return;
-      startInput(wrap, it.t, (val) => {
-        let arr = items(c.id, UI.sel);
-        arr = val ? arr.map((x) => (x.id === id ? Object.assign({}, x, { t: val }) : x)) : arr.filter((x) => x.id !== id);
-        setItems(c.id, UI.sel, arr);
+      // 글자를 누르면: 할일은 완료/미완료, 식단은 반응 없음 (편집은 꾹 눌러서)
+      if (c.type === "check") {
+        setItems(c.id, UI.sel, items(c.id, UI.sel).map((it) => (it.id === wrap.dataset.id ? Object.assign({}, it, { d: !it.d }) : it)));
+        haptic();
         refresh();
-      });
+      }
     } else if (act === "numedit") {
+      // 몸무게: 비어 있을 때만 눌러서 입력, 적힌 뒤엔 꾹 눌러 편집
       if (t.querySelector("input")) return;
       const cur = bucket(c.id)[UI.sel];
-      startInput(wrap, cur == null ? "" : String(cur), (val) => {
-        const b = bucket(c.id);
-        const n = val.replace(/,/g, ".");
-        if (n) b[UI.sel] = n; else delete b[UI.sel];
-        save();
-        refresh();
-      }, { decimal: true, placeholder: "탭하여 입력" });
+      if (cur == null || cur === "") editNumber(wrap);
     } else if (act === "askdel") askDelete(wrap);
   });
+
+  function editItem(wrap) {
+    const c = cat();
+    const id = wrap.dataset.id;
+    const it = items(c.id, UI.sel).find((x) => x.id === id);
+    if (!it) return;
+    startInput(wrap, it.t, (val) => {
+      let arr = items(c.id, UI.sel);
+      arr = val ? arr.map((x) => (x.id === id ? Object.assign({}, x, { t: val }) : x)) : arr.filter((x) => x.id !== id);
+      setItems(c.id, UI.sel, arr);
+      refresh();
+    });
+  }
+  function editNumber(wrap) {
+    const c = cat();
+    const cur = bucket(c.id)[UI.sel];
+    startInput(wrap, cur == null ? "" : String(cur), (val) => {
+      const b = bucket(c.id);
+      const n = val.replace(/,/g, ".");
+      if (n) b[UI.sel] = n; else delete b[UI.sel];
+      save();
+      refresh();
+    }, { decimal: true, placeholder: "탭하여 입력" });
+  }
 
   function askDelete(wrap) {
     const c = cat();
@@ -634,10 +652,15 @@
   function openItemMenu(wrap) {
     const c = cat();
     const id = wrap.dataset.id;
-    if (id === "__num") return;
+    if (id === "__num") {
+      const v = bucket(c.id)[UI.sel];
+      if (v == null || v === "") return;
+      actionSheet(String(v), [{ label: "편집", fn: () => editNumber(wrap) }, { label: "삭제", red: true, fn: () => askDelete(wrap) }]);
+      return;
+    }
     const it = items(c.id, UI.sel).find((x) => x.id === id);
     if (!it) return;
-    const acts = [];
+    const acts = [{ label: "편집", fn: () => editItem(wrap) }];
     if (c.type === "check") acts.push({ label: "내일로 이동", fn: () => { const d = parseKey(UI.sel); d.setDate(d.getDate() + 1); moveItem(c, id, key(d)); } });
     if (c.type !== "record") acts.push({ label: "날짜 변경", date: { value: UI.sel, onChange: (v) => moveItem(c, id, v) } });
     if (items(c.id, UI.sel).length > 1) acts.push({ label: "순서 변경", fn: openReorder });
