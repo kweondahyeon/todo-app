@@ -546,3 +546,23 @@ input, textarea, [contenteditable] { caret-color: var(--ink); }
 .rd.out { color: rgba(var(--ink-rgb),.3); }
 .rd.out.hol { color: rgba(234,75,70,.4); }
 .rd.out.end { color: var(--bg); }
+
+/* ---------- v44 메모: 하나의 편집 영역 ---------- */
+:root { --caret: var(--ink); }
+.mdoc { min-height: 50vh; padding-bottom: 40vh; line-height: 19px; caret-color: var(--ink); -webkit-user-select: text; user-select: text; }
+.mdoc ::selection, .mdoc::selection { background: rgba(var(--ink-rgb),.1); }
+/* 모든 줄 간격을 TO DO 체크 목록과 같게: 한 줄 38px (글 19px + 위아래 9.5px) */
+.mdoc .blk { position: relative; margin: 0; padding: 9.5px 20px; min-height: 38px; line-height: 19px; font-size: 16px; white-space: pre-wrap; word-break: break-word; }
+.mdoc .blk.b { padding-left: 38px; }
+.mdoc .blk.b::before { content: ""; position: absolute; left: 25px; top: 17px; width: 4px; height: 4px; border-radius: 4px; background: var(--ink); }
+/* 체크: TO DO 목록과 같은 자리·크기 (왼쪽 20px, 21×28, 글과 8px) */
+.mdoc .blk.c { display: block; padding-left: 49px; padding-right: 20px; }
+.mdoc .blk.c::before { content: ""; position: absolute; left: 20px; top: 5px; width: 21px; height: 28px; box-sizing: border-box; border: 1.5px solid var(--ink); border-radius: 8px; }
+.mdoc .blk.c.done::before { background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='28' viewBox='0 0 21 28'%3E%3Cpath d='M15.2 10.6L8.8 17L5.8 14' fill='none' stroke='white' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/21px 28px no-repeat; border: 0; }
+.mdoc .blk.c.done { color: rgba(var(--ink-rgb),.4); }
+.mdoc .blk.d { padding: 18.5px 20px; min-height: 0; }
+.mdoc .blk.d hr { margin: 0; border: 0; height: 1px; background: rgba(var(--ink-rgb),.12); }
+.mdoc.empty .blk:first-child::after { content: "탭하여 입력"; position: absolute; left: 20px; top: 9.5px; color: rgba(var(--ink-rgb),.35); pointer-events: none; }
+.mdoc:focus { outline: none; }
+@media (prefers-color-scheme: dark) { .mdoc .blk.c.done::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='28' viewBox='0 0 21 28'%3E%3Cpath d='M15.2 10.6L8.8 17L5.8 14' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); } }
+.mdoc { margin-top: 12px; }

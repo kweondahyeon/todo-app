@@ -1978,229 +1978,256 @@
     return div.innerHTML;
   };
 
+  // 메모는 하나의 편집 영역(아이폰 메모처럼): 여러 줄을 한 번에 드래그해 고를 수 있음
+  // 각 줄 = <div class="blk 종류">, 종류: t 글 / b 구분점 / c 체크 / d 구분선
+  // 체크박스·구분점은 그림(가상 요소)이라 글 선택에 끼어들지 않음
+  const MDOC = () => $("#doc");
+  function blkHTML(b) {
+    if (b.type === "d") return '<div class="blk d" data-id="' + b.id + '" contenteditable="false"><hr></div>';
+    return '<div class="blk ' + b.type + (b.type === "c" && b.done ? " done" : "") + '" data-id="' + b.id + '">' + (SAFE(b.html || "") || "<br>") + "</div>";
+  }
   function renderMemo() {
     pMemo.innerHTML = '<div class="tools" id="tools">' +
       ["bold", "check", "bullet", "divider"].map((k) => '<button data-tool="' + k + '" aria-label="' + { bold: "굵게", check: "체크리스트", bullet: "구분점", divider: "구분선" }[k] + '">' + TOOLS[k] + "</button>").join("") +
-      '</div><div class="doc" id="doc"></div>';
+      '</div><div class="ed mdoc" id="doc" contenteditable="true" autocapitalize="off" spellcheck="false"></div>';
     drawDoc();
     keepFocusTap($("#tools"), (e) => { const b = e.target.closest("[data-tool]"); if (b) tool(b.dataset.tool); });
   }
-  function blkHTML(b, prevType) {
-    const tb = (x) => x === "t" || x === "b";
-    const chg = !prevType || prevType === b.type || (tb(prevType) && tb(b.type)) ? "" : prevType === "t" && b.type === "c" ? " g8" : " g16";
-    if (b.type === "d") return '<div class="blk d' + chg + '" data-id="' + b.id + '"><hr></div>';
-    const ed = '<div class="ed" contenteditable="true" data-ph="' + (b.ph || "") + '">' + SAFE(b.html || "") + "</div>";
-    if (b.type === "c") return '<div class="blk c' + chg + (b.done ? " done" : "") + '" data-id="' + b.id + '"><button class="cb" data-mtoggle aria-label="완료">' + (b.done ? IC.checkOn : '<div class="box"></div>') + "</button>" + ed + "</div>";
-    return '<div class="blk ' + b.type + chg + '" data-id="' + b.id + '">' + ed + "</div>";
-  }
   function drawDoc() {
-    const doc = $("#doc");
+    const doc = MDOC();
+    if (!doc) return;
     const bl = S.memo.blocks;
     const st = pMemo.scrollTop;
-    doc.innerHTML = bl.length ? bl.map((b, i) => blkHTML(b, i ? bl[i - 1].type : null)).join("") : '<div class="blk t" data-id="__ph"><div class="ed" contenteditable="true" data-ph="탭하여 입력"></div></div>';
+    doc.innerHTML = (bl.length ? bl : [{ id: uid(), type: "t", html: "" }]).map(blkHTML).join("");
+    markEmpty();
     if (pMemo.scrollTop !== st) pMemo.scrollTop = st;
   }
-  function syncFromDOM() {
-    const doc = $("#doc");
+  const blkType = (el) => (el.classList.contains("c") ? "c" : el.classList.contains("b") ? "b" : el.classList.contains("d") ? "d" : "t");
+  function markEmpty() {
+    const doc = MDOC();
     if (!doc) return;
-    S.memo.blocks = $$(".blk", doc).map((el) => {
-      let id = el.dataset.id;
-      if (id === "__ph") { id = uid(); el.dataset.id = id; }
-      const old = S.memo.blocks.find((x) => x.id === id) || {};
-      const type = el.classList.contains("c") ? "c" : el.classList.contains("b") ? "b" : el.classList.contains("d") ? "d" : "t";
-      const ed = el.querySelector(".ed");
-      const html = ed ? SAFE(ed.innerHTML).replace(/<br>$/, "") : "";
-      return { id, type, html, done: type === "c" ? !!old.done : undefined };
+    const kids = doc.children;
+    doc.classList.toggle("empty", kids.length === 1 && blkType(kids[0]) === "t" && !kids[0].textContent);
+  }
+  // 브라우저가 지우기·붙이기로 구조를 흐트러뜨려도 줄 단위로 다시 정리
+  function normalizeDoc() {
+    const doc = MDOC();
+    if (!doc) return;
+    const seen = {};
+    let loose = null;
+    Array.from(doc.childNodes).forEach((n) => {
+      const isBlk = n.nodeType === 1 && n.tagName === "DIV";
+      if (!isBlk) {
+        if (n.nodeType === 3 && !n.textContent) { n.remove(); return; }
+        if (!loose) { loose = document.createElement("div"); loose.className = "blk t"; doc.insertBefore(loose, n); }
+        loose.appendChild(n);
+        return;
+      }
+      loose = null;
+      if (!n.classList.contains("blk")) n.className = "blk t";
+      // 줄 안에 또 줄이 들어간 경우 풀어냄
+      $$(":scope > div", n).forEach((inner) => { if (!inner.classList.contains("d")) { while (inner.firstChild) n.insertBefore(inner.firstChild, inner); inner.remove(); } });
+      if (!n.dataset.id || seen[n.dataset.id]) n.dataset.id = uid();
+      seen[n.dataset.id] = 1;
+      if (blkType(n) === "d") { n.contentEditable = "false"; if (!n.querySelector("hr")) n.innerHTML = "<hr>"; }
+      else if (!n.firstChild) n.appendChild(document.createElement("br"));
+    });
+    if (!doc.children.length) doc.innerHTML = '<div class="blk t" data-id="' + uid() + '"><br></div>';
+    markEmpty();
+  }
+  function syncFromDOM() {
+    const doc = MDOC();
+    if (!doc) return;
+    normalizeDoc();
+    S.memo.blocks = Array.from(doc.children).map((el) => {
+      const type = blkType(el);
+      const html = type === "d" ? "" : SAFE(el.innerHTML).replace(/<br>$/, "");
+      return { id: el.dataset.id, type, html, done: type === "c" ? el.classList.contains("done") : undefined };
     }).filter((b, i, all) => !(all.length === 1 && b.type === "t" && !b.html));
     save();
   }
   let memoT = 0;
-  pMemo.addEventListener("input", () => { clearTimeout(memoT); memoT = setTimeout(syncFromDOM, 300); });
+  pMemo.addEventListener("input", () => { markEmpty(); clearTimeout(memoT); memoT = setTimeout(syncFromDOM, 300); });
 
-  function caretBlock() {
+  const blkOf = (node) => { const el = node && (node.nodeType === 1 ? node : node.parentElement); return el && el.closest ? el.closest("#doc > .blk") : null; };
+  // 고른 범위에 걸친 줄들
+  function selBlocks() {
     const s = window.getSelection();
-    if (!s || !s.rangeCount) return null;
-    const n = s.anchorNode;
-    const el = n && (n.nodeType === 1 ? n : n.parentElement);
-    return el && el.closest ? el.closest("#doc .blk") : null;
+    if (!s || !s.rangeCount) return [];
+    const r = s.getRangeAt(0);
+    const doc = MDOC();
+    if (!doc || !doc.contains(r.commonAncestorContainer)) return [];
+    const a = blkOf(r.startContainer) || (r.startContainer === doc ? doc.children[r.startOffset] || doc.lastElementChild : null);
+    const b = blkOf(r.endContainer) || (r.endContainer === doc ? doc.children[Math.max(0, r.endOffset - 1)] : null);
+    if (!a) return [];
+    const out = [];
+    for (let el = a; el; el = el.nextElementSibling) { out.push(el); if (el === b || !b) break; }
+    return out;
   }
-  function placeCaret(ed, atEnd) {
-    ed.focus({ preventScroll: true });
+  function caretTo(el, atEnd) {
+    const doc = MDOC();
+    if (document.activeElement !== doc) doc.focus({ preventScroll: true });
     const r = document.createRange();
-    r.selectNodeContents(ed);
+    r.selectNodeContents(el);
     r.collapse(!atEnd);
+    if (atEnd && el.lastChild && el.lastChild.nodeName === "BR") { r.setStartBefore(el.lastChild); r.collapse(true); }
+    const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+  }
+  function newBlk(type, after) {
+    const el = document.createElement("div");
+    el.className = "blk " + type; el.dataset.id = uid();
+    if (type === "d") { el.contentEditable = "false"; el.innerHTML = "<hr>"; } else el.innerHTML = "<br>";
+    if (after) after.after(el); else MDOC().appendChild(el);
+    return el;
+  }
+  // 커서 자리에서 줄 나누기 (엔터)
+  function splitAtCaret() {
     const s = window.getSelection();
-    s.removeAllRanges();
-    s.addRange(r);
+    if (!s.rangeCount) return null;
+    if (!s.isCollapsed) { document.execCommand("delete"); normalizeDoc(); }
+    const r = s.getRangeAt(0);
+    const blk = blkOf(r.startContainer);
+    if (!blk || blkType(blk) === "d") return null;
+    const type = blkType(blk);
+    // 빈 체크·구분점 줄에서 엔터 → 글 줄로
+    if ((type === "c" || type === "b") && !blk.textContent) { blk.className = "blk t"; return blk; }
+    const tail = document.createRange();
+    tail.setStart(r.startContainer, r.startOffset);
+    tail.setEnd(blk, blk.childNodes.length);
+    const frag = tail.extractContents();
+    const nb = newBlk(type, blk);
+    if (frag.textContent || frag.querySelector && frag.querySelector("b,strong")) { nb.innerHTML = ""; nb.appendChild(frag); $$("br", nb).forEach((x, i, all) => { if (i === all.length - 1 && nb.lastChild === x && nb.textContent) x.remove(); }); }
+    if (!blk.firstChild || (!blk.textContent && !blk.querySelector("br"))) blk.innerHTML = "<br>";
+    if (!nb.textContent && !nb.querySelector("br")) nb.innerHTML = "<br>";
+    caretTo(nb, false);
+    return nb;
   }
-  function newBlock(type, html, after) {
-    syncFromDOM();
-    const b = { id: uid(), type, html: html || "", done: type === "c" ? false : undefined };
-    const bl = S.memo.blocks;
-    const i = after ? bl.findIndex((x) => x.id === after) : bl.length - 1;
-    bl.splice(i + 1, 0, b);
-    drawDoc();
-    return b;
+  function atBlockStart(blk, r) {
+    const pre = document.createRange();
+    pre.selectNodeContents(blk);
+    pre.setEnd(r.startContainer, r.startOffset);
+    return pre.toString().length === 0;
   }
-  function focusBlock(id, atEnd) {
-    const el = $('#doc .blk[data-id="' + id + '"] .ed');
-    if (el) placeCaret(el, atEnd);
-  }
-
-  function tool(k) {
-    let blk = caretBlock();
-    if (blk && blk.dataset.id === "__ph") { syncFromDOM(); if (!S.memo.blocks.length) { const b = newBlock("t", ""); blk = $('#doc .blk[data-id="' + b.id + '"]'); } }
-    if (k === "bold") {
-      if (!blk) { const b = lastOrNew("t"); focusBlock(b.id, true); }
-      document.execCommand("bold");
-      updateTools();
-      syncFromDOM();
-      return;
-    }
-    if (k === "divider") {
-      syncFromDOM();
-      const after = blk ? blk.dataset.id : null;
-      const d = newBlock("d", "", after || (S.memo.blocks.length ? S.memo.blocks[S.memo.blocks.length - 1].id : null));
-      const t = newBlock("t", "", d.id);
-      focusBlock(t.id, true);
-      save();
-      return;
-    }
-    const target = k === "check" ? "c" : "b";
-    syncFromDOM();
-    if (!blk || !S.memo.blocks.find((x) => x.id === blk.dataset.id)) { const b = newBlock(target, ""); focusBlock(b.id, true); return; }
-    const b = S.memo.blocks.find((x) => x.id === blk.dataset.id);
-    if (!b || b.type === "d") return;
-    b.type = b.type === target ? "t" : target;
-    if (b.type === "c") b.done = false;
-    drawDoc();
-    focusBlock(b.id, true);
-    save();
-  }
-  function lastOrNew(type) {
-    const bl = S.memo.blocks;
-    const last = bl[bl.length - 1];
-    if (last && last.type !== "d") return last;
-    return newBlock(type, "");
-  }
-  function updateTools() {
-    const on = (() => { try { return document.queryCommandState("bold") && !!caretBlock(); } catch (e) { return false; } })();
-    const bb = $('#tools [data-tool="bold"]');
-    if (bb) bb.classList.toggle("on", on);
-  }
-  document.addEventListener("selectionchange", () => { if (UI.tab === 1) updateTools(); });
-
-  pMemo.addEventListener("beforeinput", (e) => {
-    const blk = e.target.closest && e.target.closest(".blk");
-    if (!blk) return;
-    const ed = blk.querySelector(".ed");
-    if (e.inputType === "insertParagraph" || (e.inputType === "insertLineBreak" && blk.classList.contains("c"))) {
-      e.preventDefault();
-      syncFromDOM();
-      const cur = S.memo.blocks.find((x) => x.id === blk.dataset.id);
-      if (!cur) return;
-      const empty = !ed.textContent.trim();
-      if (empty && (cur.type === "c" || cur.type === "b")) { cur.type = "t"; drawDoc(); focusBlock(cur.id, true); save(); return; }
-      const s = window.getSelection();
-      let tail = "";
-      if (s.rangeCount) {
-        const r = s.getRangeAt(0);
-        const after = document.createRange();
-        after.selectNodeContents(ed);
-        after.setStart(r.endContainer, r.endOffset);
-        const frag = after.extractContents();
-        const tmp = document.createElement("div");
-        tmp.appendChild(frag);
-        tail = tmp.innerHTML;
-      }
-      syncFromDOM();
-      const nb = newBlock(cur.type === "t" ? "t" : cur.type, tail, cur.id);
-      focusBlock(nb.id, false);
-      save();
-    } else if (e.inputType === "deleteContentBackward") {
-      if (backAtStart(blk)) e.preventDefault();
-    }
-  });
-  pMemo.addEventListener("keydown", (e) => {
-    if (e.key !== "Backspace" || e.isComposing) return;
-    const blk = e.target.closest && e.target.closest(".blk");
-    if (blk && backAtStart(blk)) e.preventDefault();
-  });
-  function backAtStart(blk) {
-    const ed = blk.querySelector(".ed");
-    if (!ed) return false;
+  function backspace() {
     const s = window.getSelection();
     if (!s.rangeCount || !s.isCollapsed) return false;
     const r = s.getRangeAt(0);
-    if (!ed.contains(r.startContainer) && r.startContainer !== ed) return false;
-    const pre = document.createRange();
-    pre.selectNodeContents(ed);
-    pre.setEnd(r.startContainer, r.startOffset);
-    if (pre.toString().length > 0) return false;
-    syncFromDOM();
-    const bl = S.memo.blocks;
-    const i = bl.findIndex((x) => x.id === blk.dataset.id);
-    if (i < 0) return true;
-    const cur = bl[i];
-    if (cur.type === "c" || cur.type === "b") { cur.type = "t"; delete cur.done; drawDoc(); focusBlock(cur.id, false); save(); return true; }
-    if (i === 0) return true;
-    const prev = bl[i - 1];
-    if (prev.type === "d") { bl.splice(i - 1, 1); drawDoc(); focusBlock(cur.id, false); save(); return true; }
-    const keepLen = (prev.html || "").length;
-    prev.html = (prev.html || "") + (cur.html || "");
-    bl.splice(i, 1);
-    drawDoc();
-    const ped = $('#doc .blk[data-id="' + prev.id + '"] .ed');
-    placeCaret(ped, true);
-    try {
-      const tmp = document.createElement("div"); tmp.innerHTML = prev.html.slice(0, keepLen);
-      const len = tmp.textContent.length;
-      const walker = document.createTreeWalker(ped, NodeFilter.SHOW_TEXT);
-      let acc = 0, node;
-      while ((node = walker.nextNode())) {
-        if (acc + node.length >= len) { const rr = document.createRange(); rr.setStart(node, len - acc); rr.collapse(true); const ss = window.getSelection(); ss.removeAllRanges(); ss.addRange(rr); break; }
-        acc += node.length;
-      }
-    } catch (err) {}
-    save();
+    const blk = blkOf(r.startContainer);
+    if (!blk || !atBlockStart(blk, r)) return false;
+    const type = blkType(blk);
+    if (type === "c" || type === "b") { blk.className = "blk t"; caretTo(blk, false); return true; } // 체크·구분점 먼저 해제
+    const prev = blk.previousElementSibling;
+    if (!prev) return true;
+    if (blkType(prev) === "d") { prev.remove(); return true; }
+    // 앞 줄과 합침
+    const mark = prev.lastChild && prev.lastChild.nodeName === "BR" ? prev.lastChild : null;
+    if (mark) mark.remove();
+    const pos = document.createRange(); pos.selectNodeContents(prev); pos.collapse(false);
+    const keep = document.createTextNode(""); prev.appendChild(keep);
+    if (blk.textContent) while (blk.firstChild) prev.appendChild(blk.firstChild);
+    blk.remove();
+    if (!prev.firstChild || !prev.textContent && !prev.querySelector("br")) prev.appendChild(document.createElement("br"));
+    const rr = document.createRange(); rr.setStart(keep, 0); rr.collapse(true); s.removeAllRanges(); s.addRange(rr);
     return true;
   }
-  pMemo.addEventListener("paste", (e) => {
-    if (!e.target.closest(".ed")) return;
-    e.preventDefault();
-    const text = (e.clipboardData || window.clipboardData).getData("text/plain");
-    document.execCommand("insertText", false, text);
+  pMemo.addEventListener("beforeinput", (e) => {
+    if (!e.target.closest || !e.target.closest("#doc")) return;
+    if (e.inputType === "insertParagraph" || e.inputType === "insertLineBreak") {
+      e.preventDefault(); splitAtCaret(); syncFromDOM(); updateTools();
+    } else if (e.inputType === "deleteContentBackward") {
+      if (backspace()) { e.preventDefault(); syncFromDOM(); updateTools(); }
+    }
   });
-  pMemo.addEventListener("click", (e) => {
-    if (performance.now() < suppressClickUntil) return;
-    const tg = e.target.closest("[data-mtoggle]");
-    if (tg) {
-      syncFromDOM();
-      const el = tg.closest(".blk");
-      const b = S.memo.blocks.find((x) => x.id === el.dataset.id);
-      if (!b) return;
-      b.done = !b.done;
-      tg.innerHTML = b.done ? IC.checkOn : '<div class="box"></div>';
-      el.classList.toggle("done", b.done);
-      haptic();
-      save();
+  pMemo.addEventListener("keydown", (e) => {
+    if (e.isComposing || !e.target.closest || !e.target.closest("#doc")) return;
+    // beforeinput이 없는 브라우저용
+    if (e.key === "Backspace" && !("onbeforeinput" in document)) { if (backspace()) { e.preventDefault(); syncFromDOM(); } }
+  });
+  // 지우기·드래그 후 구조 정리
+  pMemo.addEventListener("input", () => { const doc = MDOC(); if (doc && Array.from(doc.childNodes).some((n) => n.nodeType !== 1 || n.tagName !== "DIV" || n.querySelector(":scope > div:not(.d)"))) normalizeDoc(); });
+  pMemo.addEventListener("paste", (e) => {
+    if (!e.target.closest || !e.target.closest("#doc")) return;
+    e.preventDefault();
+    const text = ((e.clipboardData || window.clipboardData).getData("text/plain") || "").replace(/\r/g, "");
+    const lines = text.split("\n");
+    lines.forEach((ln, i) => { if (i) splitAtCaret(); if (ln) document.execCommand("insertText", false, ln); });
+    syncFromDOM();
+  });
+
+  function tool(k) {
+    const doc = MDOC();
+    if (!doc) return;
+    let bs = selBlocks();
+    if (!bs.length) { caretTo(doc.lastElementChild && blkType(doc.lastElementChild) !== "d" ? doc.lastElementChild : newBlk("t"), true); bs = selBlocks(); }
+    if (k === "bold") { document.execCommand("bold"); updateTools(); syncFromDOM(); return; }
+    if (k === "divider") {
+      const last = bs[bs.length - 1];
+      const d = newBlk("d", last);
+      const t = newBlk("t", d);
+      caretTo(t, false);
+      syncFromDOM(); updateTools();
       return;
     }
-    // 빈 곳을 누르면 마지막 줄로 (없으면 새 줄)
-    if (e.target.closest(".ed") || e.target.closest("#tools")) return;
+    const target = k === "check" ? "c" : "b";
+    const lines = bs.filter((el) => blkType(el) !== "d");
+    if (!lines.length) return;
+    const allOn = lines.every((el) => blkType(el) === target);
+    // 고른 줄 모두 켜기, 이미 모두 켜져 있으면 일반 글로 (굵게와 같은 방식)
+    lines.forEach((el) => { el.className = "blk " + (allOn ? "t" : target); });
+    syncFromDOM(); updateTools(); haptic();
+  }
+  function updateTools() {
+    const tl = $("#tools");
+    if (!tl) return;
+    const bs = selBlocks().filter((el) => blkType(el) !== "d");
+    let bold = false;
+    try { bold = !!bs.length && document.queryCommandState("bold"); } catch (e) {}
+    $('[data-tool="bold"]', tl).classList.toggle("on", bold);
+    $('[data-tool="check"]', tl).classList.toggle("on", !!bs.length && bs.every((el) => blkType(el) === "c"));
+    $('[data-tool="bullet"]', tl).classList.toggle("on", !!bs.length && bs.every((el) => blkType(el) === "b"));
+  }
+  document.addEventListener("selectionchange", () => { if (UI.tab === 1) updateTools(); });
+
+  // 체크박스 자리(줄 왼쪽)를 누르면 체크
+  const inCheckZone = (e, x) => { const blk = e.target.closest && e.target.closest("#doc > .blk.c"); if (!blk) return null; const r = blk.getBoundingClientRect(); return x < r.left + 49 ? blk : null; };
+  function toggleCheck(blk) { blk.classList.toggle("done"); haptic(); syncFromDOM(); }
+  // 키보드가 닫혀 있을 때 탭: 커서 넣을 자리를 먼저 키보드 위로 올려 두고 커서 → 화면 전체가 밀려 올라가지 않음 (아이폰 메모처럼)
+  let mtap = null;
+  pMemo.addEventListener("touchstart", (e) => {
+    const t = e.touches[0];
+    mtap = e.touches.length === 1 && e.target.closest && e.target.closest("#doc") ? { x: t.clientX, y: t.clientY, t: performance.now() } : null;
+    const cz = inCheckZone(e, t.clientX);
+    if (cz) { e.preventDefault(); mtap = null; toggleCheck(cz); }
+  }, { passive: false });
+  pMemo.addEventListener("touchmove", (e) => { if (mtap) { const t = e.touches[0]; if (Math.abs(t.clientX - mtap.x) > 10 || Math.abs(t.clientY - mtap.y) > 10) mtap = null; } }, { passive: true });
+  pMemo.addEventListener("touchend", (e) => {
+    const m = mtap; mtap = null;
+    const doc = MDOC();
+    if (!m || !doc || document.activeElement === doc || performance.now() - m.t > 400) return;
     if (e.target.closest(".blk.d")) return;
-    const bl = S.memo.blocks;
-    const last = bl[bl.length - 1];
-    const docRect = $("#doc").getBoundingClientRect();
-    const lastEl = $("#doc .blk:last-child");
-    const belowLast = !lastEl || e.clientY > lastEl.getBoundingClientRect().bottom;
-    if (e.clientY < docRect.top - 4) return;
-    if (!bl.length) { const ph = $('#doc .blk[data-id="__ph"] .ed'); if (ph) placeCaret(ph, true); return; }
-    if (!last || last.type === "d" || (belowLast && last.type !== "t" && (last.html || "").trim())) {
-      const nb = newBlock("t", "");
-      focusBlock(nb.id, true);
-    } else if (belowLast) focusBlock(last.id, true);
+    const pt = document.caretRangeFromPoint ? document.caretRangeFromPoint(m.x, m.y) : null;
+    e.preventDefault();
+    const need = m.y + 48 - (window.innerHeight - kbGuess);
+    if (need > 0 && !kbOpen()) {
+      const before = pMemo.scrollTop;
+      pMemo.scrollTop += need;
+      const d = pMemo.scrollTop - before;
+      doc.focus({ preventScroll: true });
+      if (d) { pMemo.style.transition = "none"; pMemo.style.transform = "translateY(" + d + "px)"; pMemo.getBoundingClientRect(); pMemo.style.transition = "transform .24s cubic-bezier(.2,.8,.2,1)"; pMemo.style.transform = ""; clearTimeout(pMemo._gl); pMemo._gl = setTimeout(() => { pMemo.style.transition = ""; }, 260); }
+    } else doc.focus({ preventScroll: true });
+    const s = window.getSelection();
+    if (pt && doc.contains(pt.startContainer)) { s.removeAllRanges(); s.addRange(pt); }
+    else caretTo(doc.lastElementChild, true);
+  }, { passive: false });
+  pMemo.addEventListener("mousedown", (e) => { const cz = inCheckZone(e, e.clientX); if (cz) { e.preventDefault(); toggleCheck(cz); } });
+  // 편집 영역 밖 빈 곳을 누르면 마지막 줄 끝으로
+  pMemo.addEventListener("click", (e) => {
+    if (performance.now() < suppressClickUntil) return;
+    if (e.target.closest("#doc") || e.target.closest("#tools")) return;
+    const doc = MDOC();
+    if (doc && e.clientY > doc.getBoundingClientRect().top) caretTo(doc.lastElementChild && blkType(doc.lastElementChild) !== "d" ? doc.lastElementChild : newBlk("t", doc.lastElementChild), true);
   });
+
 
   // ============ 오늘 자동 선택 · 날짜 바뀜 ============
   document.addEventListener("visibilitychange", () => {
