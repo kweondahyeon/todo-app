@@ -454,32 +454,58 @@
   // 커서를 넣기 전에 목록을 먼저 올려 두면 밀어 올리지 않음.
   const coarse = () => !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
   const kbOpen = () => !!window.visualViewport && window.innerHeight - visualViewport.height > 150;
-  let padPage = null;
-  function clearPadLater() {
+  // 스크롤 위치는 바로 바꾸고, 보이는 건 살짝 미끄러지듯 (뚝 끊기지 않게)
+  function glideTo(page, top) {
+    const before = page.scrollTop;
+    page.scrollTop = top;
+    const d = page.scrollTop - before;
+    if (!d) return;
+    page.style.transition = "none";
+    page.style.transform = "translateY(" + d + "px)";
+    page.getBoundingClientRect();
+    page.style.transition = "transform .24s cubic-bezier(.2,.8,.2,1)";
+    page.style.transform = "";
+    clearTimeout(page._gl);
+    page._gl = setTimeout(() => { page.style.transition = ""; }, 260);
+  }
+  // 입력이 끝나 키보드가 내려가면, 입력 전에 보던 위치로 돌아감
+  let editPage = null, editTop = 0;
+  function endEditLater() {
     setTimeout(() => {
-      if (!padPage) return;
+      if (!editPage) return;
       const a = document.activeElement;
-      if (kbOpen() || (a && a !== document.body && padPage.contains(a))) return clearPadLater();
-      padPage.style.paddingBottom = ""; padPage = null;
-    }, 400);
+      if (a && a !== document.body && editPage.contains(a)) return; // 다음 입력이 이어짐
+      if (kbOpen()) return endEditLater();
+      const pg = editPage; editPage = null;
+      glideTo(pg, editTop);
+      setTimeout(() => { if (!editPage) pg.style.paddingBottom = ""; }, 280);
+    }, 120);
   }
   function noPanFocus(rowEl, inp, below) {
     const page = rowEl.closest(".page");
+    if (page && editPage !== page) { editPage = page; editTop = page.scrollTop; }
     if (coarse() && page && !kbOpen()) {
       const need = rowEl.getBoundingClientRect().bottom + below + 16 - (window.innerHeight - kbGuess);
       if (need > 0) {
         page.style.paddingBottom = "calc(var(--bot) + " + (140 + kbGuess) + "px)";
-        padPage = page;
-        page.scrollTop += need;
+        page.scrollTop += need; // 커서 넣기 전에 자리를 잡아야 아이폰이 화면을 밀어 올리지 않음
+        inp.focus({ preventScroll: true });
+        // 보이는 건 부드럽게
+        page.style.transition = "none"; page.style.transform = "translateY(" + need + "px)";
+        page.getBoundingClientRect();
+        page.style.transition = "transform .24s cubic-bezier(.2,.8,.2,1)"; page.style.transform = "";
+        clearTimeout(page._gl); page._gl = setTimeout(() => { page.style.transition = ""; }, 260);
+        return endEditLater;
       }
     }
     inp.focus({ preventScroll: true });
-    return clearPadLater;
+    return endEditLater;
   }
   // 시트 안 입력칸: 키보드 자리에 시트를 미리 올려 두고 커서
   function noPanSheet(sh, inp) {
     if (coarse() && !kbOpen()) {
-      sh.style.bottom = kbGuess + "px"; sh.dataset.guess = "1";
+      sh.style.transition = "none"; sh.style.bottom = kbGuess + "px"; sh.dataset.guess = "1"; sh.getBoundingClientRect();
+      setTimeout(() => { sh.style.transition = ""; }, 30);
       setTimeout(() => { if (sh.dataset.guess) { delete sh.dataset.guess; sh.style.bottom = ""; } }, 900);
     }
     inp.focus({ preventScroll: true });
@@ -1380,7 +1406,7 @@
     };
     // 시트는 한 번만 그리고, 바뀌는 줄만 다시 그려서 움찔거리지 않게
     layer.innerHTML = '<div class="dim" id="hDim"></div><div class="sheet" role="dialog" aria-label="이번 달 습관"><div class="sheet-h"><b>이번 달 습관</b><button class="pill" id="hDone">완료</button></div><div class="sheet-l">' +
-      '<p class="sdesc">습관을 등록하고 요일을 정하면 달력에 자동으로 놓여요.</p><div id="hl"></div></div></div>';
+      '<div id="hl"></div></div></div>';
     $("#hDim").onclick = done;
     $("#hDone").onclick = () => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); done(); };
     const box = $("#hl", layer);
@@ -1459,8 +1485,9 @@
         if (focusDraft) {
           const sh = box.closest(".sheet"), sc = box.closest(".sheet-l");
           noPanSheet(sh, inp);
-          const toEnd = () => { if (sc && inp.isConnected) sc.scrollTop = sc.scrollHeight; };
-          toEnd(); [60, 300, 600].forEach((t) => setTimeout(toEnd, t));
+          const t0 = performance.now();
+          const stick = () => { if (!sc || !inp.isConnected) return; sc.scrollTop = sc.scrollHeight; if (performance.now() - t0 < 700) requestAnimationFrame(stick); };
+          stick();
         }
       }
     };
@@ -2155,8 +2182,9 @@
     }
     if (!rect || (!rect.top && !rect.bottom)) rect = (a.closest(".blk") || a.closest(".rowwrap") || a).getBoundingClientRect();
     const pr = page.getBoundingClientRect();
-    const bottomGap = rect.bottom - (pr.bottom - 24);
-    if (bottomGap > 0) page.scrollTop += bottomGap;
+    const vv = window.visualViewport;
+    const bottomGap = rect.bottom - ((vv ? vv.offsetTop + vv.height : pr.bottom) - 24); // 높이가 바뀌는 중이어도 최종 화면 기준
+    if (bottomGap > 0) glideTo(page, page.scrollTop + bottomGap);
   }
   if (window.visualViewport) {
     visualViewport.addEventListener("resize", fitViewport);

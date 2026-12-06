@@ -526,3 +526,10 @@ svg { display: block; flex: none; }
 .day.out.sel { opacity: 1; }
 .cal.slideout { transition: transform .09s ease-in, opacity .09s linear; }
 .cal.slidein { transition: transform .2s cubic-bezier(.2,.8,.2,1), opacity .18s ease-out; }
+
+/* ---------- v42 ---------- */
+/* 커서 색: 검정 (다크모드는 흰색) */
+input, textarea, [contenteditable] { caret-color: var(--ink); }
+/* 키보드가 열리고 닫힐 때 아래쪽에 붙은 것들이 부드럽게 따라 움직임 */
+.sheet, .asheet, .toast, .bottombtn { transition: bottom .25s cubic-bezier(.2,.8,.2,1); }
+.pager { transition: height .25s cubic-bezier(.2,.8,.2,1); }
