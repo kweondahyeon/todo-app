@@ -472,3 +472,44 @@ svg { display: block; flex: none; }
 .tseg button.on { background: var(--ink); color: var(--bg); box-shadow: none; }
 /* 달력 칸 할일 목록: 좌우 여백이 같아 보이게 왼쪽으로 2px */
 .pv.pvt { margin-left: -2px; }
+
+/* ---------- v40 ---------- */
+/* 편집창(액션 시트) 둥글게: 아이폰에서도 확실히 잘리도록 */
+.agroup { border-radius: 20px; -webkit-clip-path: inset(0 round 20px); clip-path: inset(0 round 20px); isolation: isolate; }
+/* 일정 오른쪽 '3 / 4일' 전부 검정 */
+.evside, .evside b { color: var(--ink) !important; }
+/* 습관 체크박스 동그라미 */
+.hcb { touch-action: manipulation; }
+/* 밀어서 삭제: 삭제 네모가 위에서, 밀린 만큼 커짐 */
+.delbg { left: 0; width: auto; z-index: 2; pointer-events: none; }
+.delbtn { pointer-events: auto; overflow: hidden; transition: width .2s cubic-bezier(.2,.8,.2,1); }
+.rowwrap.rowdrag .delbtn { transition: none; }
+/* 달 넘기기 */
+.cal.slideout { transition: transform .15s cubic-bezier(.4,0,1,1), opacity .15s linear; }
+.cal.slidein { transition: transform .36s cubic-bezier(.16,1,.3,1), opacity .3s ease-out; }
+/* 우하단 + 버튼 */
+.fab { position: fixed; z-index: 30; right: 20px; bottom: calc(20px + var(--bot)); width: 56px; height: 56px; border-radius: 50%; background: var(--ink); color: var(--bg); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.fab[hidden] { display: none; }
+.fab:active { transform: scale(.94); }
+#pTodo.hasfab .list { padding-bottom: 88px; }
+/* 추가·편집 시트 */
+.fsheet { animation: fadein .18s ease-out; }
+@keyframes fadein { from { opacity: 0; } }
+.fbody { padding: 0 20px; display: flex; flex-direction: column; gap: 12px; }
+.fseg-w { display: flex; }
+.fseg { height: 36px; }
+.fseg button { height: 32px; padding: 0 16px; }
+.finbox { border-radius: 14px; background: var(--soft); padding: 13px 16px; }
+.fin { display: block; width: 100%; font-size: 16px; line-height: 22px; resize: none; background: none; border: 0; outline: 0; color: var(--ink); padding: 0; }
+.fin::placeholder { color: rgba(var(--ink-rgb),.35); }
+.fpick { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 12px 0 16px; border-radius: 14px; background: var(--soft); font-size: 16px; color: var(--ink); text-align: left; }
+.fpick .fl { flex: none; font-weight: 700; }
+.fpick .fv { flex: 1; text-align: right; }
+.fpick .fv.ph { color: rgba(var(--ink-rgb),.4); }
+.fpick svg { flex: none; }
+.fsheet .rok { padding-top: 20px; }
+/* 기간 고르기: 시트 위 가운데 팝업 */
+.rpop .rsheet { left: 50%; right: auto; bottom: auto; top: calc(var(--vvtop) + var(--vvh) / 2); width: min(360px, calc(100vw - 32px)); transform: translate(-50%,-50%); border-radius: 24px; padding-bottom: 16px; animation: pop .16s ease-out; }
+/* 습관 편집: 순서 손잡이 */
+.hgrip { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-right: -6px; color: var(--gray2); touch-action: none; }
+.hrow.hdrag { position: relative; z-index: 3; background: var(--surface); box-shadow: 0 8px 24px rgba(0,0,0,.14); border-radius: 12px; }

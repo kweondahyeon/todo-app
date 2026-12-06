@@ -162,7 +162,7 @@
     if (!Array.isArray(h.days)) return everyLabel(h.every);
     if (h.days.length === 7) return "매일";
     if (!h.days.length) return "요일 없음";
-    return WORDER.filter((x) => h.days.indexOf(x) >= 0).map((x) => WD[x]).join("·");
+    return WORDER.filter((x) => h.days.indexOf(x) >= 0).map((x) => WD[x]).join(",");
   };
 
   // ---- 식단 ----
@@ -240,6 +240,7 @@
     if (instant) pages.classList.add("instant");
     pages.style.transform = "translateX(" + -50 * i + "%)";
     if (instant) requestAnimationFrame(() => pages.classList.remove("instant"));
+    if (typeof updateFab === "function" && pTodo.innerHTML) updateFab();
     $$(".seg button").forEach((b, j) => { b.classList.toggle("on", j === i); b.setAttribute("aria-selected", j === i ? "true" : "false"); });
     if (document.activeElement && document.activeElement.blur && !instant) document.activeElement.blur();
   }
@@ -268,7 +269,24 @@
       drawCal();
       drawList();
     });
+    updateFab();
   }
+  // 우하단 + 버튼: 일정·식단에서만
+  const fab = document.createElement("button");
+  fab.className = "fab"; fab.id = "fab"; fab.setAttribute("aria-label", "추가");
+  fab.innerHTML = SV(24, 24, '<path d="M12 4.5v15M4.5 12h15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>');
+  app.appendChild(fab);
+  function updateFab() {
+    const t = cat().type;
+    const on = UI.tab === 0 && (t === "check" || t === "record");
+    fab.hidden = !on;
+    pTodo.classList.toggle("hasfab", on);
+  }
+  fab.addEventListener("click", () => {
+    const c = cat();
+    if (c.type === "check") openAddSheet(c, null);
+    else if (c.type === "record") openDietSheet(c, null);
+  });
   const renderCal = () => keepScroll(drawCal);
   const renderList = () => keepScroll(drawList);
   const refresh = () => keepScroll(() => { drawCal(); drawList(); });
@@ -420,16 +438,13 @@
       const meal = curMeal(arr);
       list.classList.add("rec");
       list.innerHTML = arr.map((it) => rowHTML(c, it)).join("") +
-        '<div class="rowwrap add dadd" data-act="dadd"><div class="row nocheck"><button class="mdd" data-mdd aria-haspopup="listbox"><span>' + meal + "</span>" + IC.chev + '</button><div class="txt ph">탭하여 입력</div></div>' +
-        "</div>" +
         '<div class="rateline"><b>오늘 식단은</b><div class="rate-b">' +
         RATES.map((x) => '<button data-act="rate" data-r="' + x[0] + '" class="' + (r === x[0] ? "on" : "") + '" aria-pressed="' + (r === x[0]) + '" aria-label="' + x[1] + '">' + IC[x[0]](16) + "</button>").join("") + "</div></div>";
       return;
     }
     // 앞에서 이어지는 여러 날 일정이 맨 위, 그다음 이날 적은 것 (일정 먼저 → 할일, 직접 바꾼 순서는 그대로)
     const cont = evOn(c.id, UI.sel).filter((x) => x.s !== UI.sel && x.it.ev).map((x) => Object.assign({}, x.it, { __s: x.s }));
-    list.innerHTML = cont.concat(arr).map((it) => rowHTML(c, it)).join("") +
-      '<div class="rowwrap add" data-act="add"><div class="row"><div class="cb">' + IC.checkOff + '</div><div class="txt ph">탭하여 입력</div></div></div>';
+    list.innerHTML = cont.concat(arr).map((it) => rowHTML(c, it)).join("");
   }
 
   function drawHabitList(c, list) {
@@ -445,10 +460,14 @@
       return;
     }
     const rows = dayHabits(c.id, UI.sel);
-    list.innerHTML = rows.map((x) => '<div class="rowwrap habit" data-hid="' + x.h.id + '"><div class="row"><button class="cb" data-act="htoggle" aria-label="완료">' + (x.done ? IC.checkOn : IC.checkOff) + '</button><div class="txt" data-act="htoggle">' + esc(x.h.t) + '</div><span class="side">' + habitLabel(x.h) + "</span></div></div>").join("") +
+    list.innerHTML = rows.map((x) => '<div class="rowwrap habit" data-hid="' + x.h.id + '"><div class="row"><button class="cb hcb" data-act="htoggle" aria-label="완료">' + (x.done ? HC_ON : HC_OFF) + '</button><div class="txt">' + esc(x.h.t) + '</div><span class="side">' + habitLabel(x.h) + "</span></div></div>").join("") +
       (rows.length ? "" : '<div class="row nocheck"><div class="txt ph">이날은 할 습관이 없어요</div></div>') +
       '<div class="hedit"><button class="pill" data-act="hsetup">이번 달 습관 편집</button></div>';
   }
+
+  // 습관 체크박스: 동그라미 (가로 크기 그대로, 세로를 가로에 맞춤)
+  const HC_OFF = '<svg class="ckoff" width="33" height="44" viewBox="0 0 33 44" fill="none" aria-hidden="true"><circle cx="16.5" cy="22" r="9.75" stroke="currentColor" stroke-width="1.5"/></svg>';
+  const HC_ON = '<svg width="33" height="44" viewBox="0 0 33 44" fill="none" aria-hidden="true"><circle cx="16.5" cy="22" r="10.5" fill="currentColor"/><path d="M20.7 19.1L15 24.8L12.3 22.1" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--bg)"/></svg>';
 
   // ---- 입력 (여러 줄로 늘어나는 입력칸) ----
   function startInput(rowEl, initial, onCommit, opts) {
@@ -623,13 +642,17 @@
   // 기간: 기준일(anchor)이 골라져 있고, 다른 날을 누르면 기준일~그날 (앞 날짜면 그날~기준일)
   //       2일 이상일 때만 '확인'이 켜짐. 바깥(딤)을 누르면 고른 것 없이 닫힘
   // 날짜(single): 하루 고르고 확인
-  function pickRange(s0, e0, onOk, onClose, single, anchor) {
+  // o.pop: 가운데 팝업 / o.free: 아무것도 안 골라진 채 시작, 하루만 골라도 확인
+  function pickRange(s0, e0, onOk, onClose, single, anchor, o) {
+    o = o || {};
     let start = anchor || s0, step = 1; // 기준일이 시작일로 골라진 상태 → 다음 터치는 끝일
     let a = s0, b = e0 > s0 ? e0 : s0;
     if (b > a) step = 2;
-    let vy = parseKey(a).getFullYear(), vm = parseKey(a).getMonth();
+    const base = a || UI.sel;
+    if (!a) { a = b = ""; step = 0; }
+    let vy = parseKey(base).getFullYear(), vm = parseKey(base).getMonth();
     const box = document.createElement("div");
-    box.className = "rpick";
+    box.className = "rpick" + (o.pop ? " rpop" : "");
     box.innerHTML = '<div class="dim" data-rx></div><div class="sheet rsheet" role="dialog" aria-label="' + (single ? "날짜 선택" : "기간 선택") + '"><div class="sheet-h"><b>' + (single ? "날짜 선택" : "기간 선택") + "</b></div>" +
       '<div class="rnav"><button class="arr" data-rm="-1" aria-label="이전 달">' + IC.left + '</button><b id="rM"></b><button class="arr" data-rm="1" aria-label="다음 달">' + IC.right + "</button></div>" +
       '<div class="rdh">' + WD.map((w) => "<span>" + w + "</span>").join("") + '</div><div class="rgrid" id="rG"></div>' +
@@ -647,7 +670,7 @@
         h += '<button class="rd' + cls + '" data-k="' + k + '">' + d + "</button>";
       }
       $("#rG", box).innerHTML = h;
-      okBtn.disabled = !single && !(b > a);
+      okBtn.disabled = o.free ? !a : !single && !(b > a);
     };
     paint();
     const close = () => { box.remove(); onClose && onClose(); };
@@ -658,6 +681,7 @@
       if (t.dataset.k) {
         const k = t.dataset.k;
         if (single) a = b = k;
+        else if (step === 0) { start = a = b = k; step = 1; } // 처음 고르는 날
         else if (step === 1) { a = k < start ? k : start; b = k < start ? start : k; step = 2; } // 두 번째 터치: 기간 완성
         else { start = a = b = k; step = 1; } // 세 번째 터치: 새 시작일
         haptic(); paint(); return;
@@ -665,6 +689,115 @@
       if (t.id === "rOk") { if (t.disabled) return; box.remove(); single ? onOk(a) : onOk(a, b); onClose && onClose(); return; }
       close();
     });
+  }
+
+  // ============ 추가·편집 바텀시트 (+ 버튼 / 편집) ============
+  // 키보드가 올라올 자리에 미리 시트를 올려두고 커서를 넣어, 화면 전체가 밀려 올라가는 움직임을 없앰
+  let kbGuess = 0;
+  try { kbGuess = +(localStorage.getItem("kbh") || 0); } catch (e) {}
+  if (!kbGuess) kbGuess = Math.round(window.innerHeight * 0.4);
+  function focusInSheet(sh, inp) {
+    if (window.matchMedia && matchMedia("(pointer: coarse)").matches) {
+      sh.style.bottom = kbGuess + "px";
+      sh.dataset.guess = "1";
+      setTimeout(() => { if (sh.dataset.guess) { delete sh.dataset.guess; sh.style.bottom = ""; } }, 900);
+    }
+    inp.focus({ preventScroll: true });
+    try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {}
+  }
+  function openFormSheet(title, okLabel, bodyHTML) {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    const box = document.createElement("div");
+    box.className = "formwrap";
+    box.innerHTML = '<div class="dim" data-fx></div><div class="sheet fsheet" role="dialog" aria-label="' + title + '"><div class="sheet-h"><b>' + title + "</b></div>" +
+      '<div class="fbody">' + bodyHTML + '</div><div class="rok"><button class="bigbtn" id="fOk" disabled>' + okLabel + "</button></div></div>";
+    layer.appendChild(box);
+    const sh = $(".fsheet", box), inp = $("textarea", box), ok = $("#fOk", box);
+    const fit = () => { inp.style.height = "0px"; inp.style.height = Math.min(inp.scrollHeight, 120) + "px"; ok.disabled = !inp.value.trim(); };
+    inp.addEventListener("input", fit);
+    const close = () => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); box.remove(); };
+    $("[data-fx]", box).addEventListener("click", close);
+    return { box, sh, inp, ok, fit, close };
+  }
+  const segHTML = (opts, cur) => '<span class="tseg fseg">' + opts.map((x) => '<button data-v="' + x[0] + '" class="' + (x[0] === cur ? "on" : "") + '">' + x[1] + "</button>").join("") + "</span>";
+
+  // 일정 추가/편집: 할일·약속 + 내용 + 기간
+  function openAddSheet(c, edit) {
+    const it0 = edit ? edit.it : null, K0 = edit ? edit.K : UI.sel;
+    let mode = it0 && it0.ev ? "ev" : "todo";
+    let rs = mode === "todo" ? [K0, K0] : it0 ? [K0, it0.e && it0.e > K0 ? it0.e : K0] : null;
+    const f = openFormSheet(edit ? "일정 편집" : "일정 추가", edit ? "저장" : "추가",
+      '<div class="fseg-w"></div><div class="finbox"><textarea class="fin" rows="1" maxlength="200" enterkeyhint="done" placeholder="내용을 입력하세요"></textarea></div>' +
+      '<button class="fpick" data-pick><span class="fl">기간</span><span class="fv"></span>' + IC.chev + "</button>");
+    const segW = $(".fseg-w", f.box), pv = $(".fv", f.box);
+    const paint = () => {
+      segW.innerHTML = segHTML([["todo", "할일"], ["ev", "약속"]], mode);
+      pv.textContent = rs ? (rs[1] > rs[0] ? rangeLabel({ s: rs[0], e: rs[1] }) : longDate(rs[0])) : "기간 선택";
+      pv.classList.toggle("ph", !rs);
+    };
+    paint();
+    f.inp.value = it0 ? it0.t : "";
+    f.fit();
+    // 칩을 눌러도 키보드가 내려가지 않게
+    keepFocusTap(segW, (e) => {
+      const b = e.target.closest("[data-v]");
+      if (!b || b.dataset.v === mode) return;
+      mode = b.dataset.v;
+      rs = mode === "todo" ? [rs ? rs[0] : K0, rs ? rs[0] : K0] : null; // 약속으로 바꾸면 기간은 비워 둠
+      paint(); haptic();
+    });
+    $("[data-pick]", f.box).addEventListener("click", () => {
+      const had = document.activeElement === f.inp;
+      f.inp.blur();
+      const back = () => { if (had) focusInSheet(f.sh, f.inp); };
+      if (mode === "todo") pickRange(rs[0], rs[0], (v) => { rs = [v, v]; paint(); }, back, true, null, { pop: true });
+      else pickRange(rs ? rs[0] : "", rs ? rs[1] : "", (a, b) => { rs = [a, b]; paint(); }, back, false, rs ? rs[0] : null, { pop: true, free: true });
+    });
+    const submit = () => {
+      const t = f.inp.value.replace(/\n/g, " ").trim();
+      if (!t) return;
+      const n = it0 ? Object.assign({}, it0, { t }) : { id: uid(), t };
+      delete n.e; delete n.ev;
+      const start = rs ? rs[0] : K0;
+      if (mode === "ev") { n.ev = 1; delete n.d; if (rs && rs[1] > rs[0]) n.e = rs[1]; }
+      if (it0) {
+        const arr = items(c.id, K0);
+        if (start === K0) setItems(c.id, K0, arr.map((x) => (x.id === it0.id ? n : x)));
+        else { setItems(c.id, K0, arr.filter((x) => x.id !== it0.id)); insertTask(c.id, start, n); }
+      } else insertTask(c.id, start, n);
+      f.close(); haptic(); refresh();
+      if (start !== UI.sel) toast(longDate(start) + (it0 ? "로 옮겼어요" : "에 추가했어요"));
+    };
+    f.ok.addEventListener("click", submit);
+    f.inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); submit(); } });
+    focusInSheet(f.sh, f.inp);
+  }
+
+  // 식단 추가/편집: 끼니 + 내용
+  function openDietSheet(c, it0) {
+    let meal = it0 ? it0.meal || "간식" : curMeal(items(c.id, UI.sel));
+    const f = openFormSheet(it0 ? "식단 편집" : "식단 추가", it0 ? "저장" : "추가",
+      '<div class="fseg-w"></div><div class="finbox"><textarea class="fin" rows="1" maxlength="200" enterkeyhint="done" placeholder="무엇을 먹었나요?"></textarea></div>');
+    const segW = $(".fseg-w", f.box);
+    const paint = () => { segW.innerHTML = segHTML(MEALS.map((m) => [m, m]), meal); };
+    paint();
+    f.inp.value = it0 ? it0.t : "";
+    f.fit();
+    keepFocusTap(segW, (e) => { const b = e.target.closest("[data-v]"); if (!b || b.dataset.v === meal) return; meal = b.dataset.v; paint(); haptic(); });
+    const submit = () => {
+      const t = f.inp.value.replace(/\n/g, " ").trim();
+      if (!t) return;
+      let arr = items(c.id, UI.sel);
+      if (it0) {
+        const n = Object.assign({}, it0, { t, meal });
+        arr = meal === it0.meal ? arr.map((x) => (x.id === it0.id ? n : x)) : insertMeal(arr.filter((x) => x.id !== it0.id), n);
+      } else { arr = insertMeal(arr, { id: uid(), t, meal }); UI.dmeal = null; }
+      setItems(c.id, UI.sel, arr);
+      f.close(); haptic(); refresh();
+    };
+    f.ok.addEventListener("click", submit);
+    f.inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); submit(); } });
+    focusInSheet(f.sh, f.inp);
   }
 
   function focusDietAdd() {
@@ -737,12 +870,19 @@
 
   pTodo.addEventListener("click", (e) => {
     if (performance.now() < suppressClickUntil) return;
-    const t = e.target.closest("[data-act],[data-day]");
+    let t = e.target.closest("[data-act],[data-day]");
+    // 등록된 줄을 탭하면 편집창 (체크박스·끼니 칩·삭제 버튼은 제외)
+    const rw = e.target.closest(".rowwrap[data-id]");
+    if (rw && rw.dataset.id !== "__num" && !(t && /^(toggle|askdel)$/.test(t.dataset.act)) && !e.target.closest("[data-mdd]")) {
+      if (rw.classList.contains("open")) { closeSwipe(); return; }
+      if (rw.querySelector("textarea,input")) return;
+      openItemMenu(rw); return;
+    }
     if (!t) return;
     const c = cat();
     if (t.dataset.day) {
       const dk = t.dataset.day;
-      if (t.classList.contains("out")) return; // 앞뒤 달 칸은 눌러도 달이 넘어가지 않음 (넘기기는 스와이프·화살표로만)
+      if (t.classList.contains("out")) { slideMonth(dk < UI.sel ? -1 : 1, dk); return; } // 앞뒤 달 칸: 그 달로 넘어가며 그날 선택
       UI.sel = dk;
       refresh();
       return;
@@ -751,8 +891,7 @@
     const wrap = t.closest(".rowwrap");
     if (wrap && wrap.classList.contains("open") && act !== "askdel") { closeSwipe(); return; }
     if (act === "prev" || act === "next") {
-      goMonth(act === "prev" ? -1 : 1);
-      renderTodo();
+      slideMonth(act === "prev" ? -1 : 1);
     } else if (act === "cats") openCatSheet();
     else if (act === "add") { if (!t.querySelector("textarea")) focusAddRow(); }
     else if (act === "dadd") { if (!t.querySelector("textarea")) focusDietAdd(); }
@@ -787,10 +926,11 @@
         refresh();
       }
     } else if (act === "numedit") {
-      // 몸무게: 비어 있을 때만 눌러서 입력, 적힌 뒤엔 꾹 눌러 편집
+      // 몸무게: 비어 있으면 바로 입력, 적힌 뒤엔 탭하면 편집창
       if (t.querySelector("input")) return;
+      if (wrap.classList.contains("open")) { closeSwipe(); return; }
       const cur = bucket(c.id)[UI.sel];
-      if (cur == null || cur === "") editNumber(wrap);
+      if (cur == null || cur === "") editNumber(wrap); else openItemMenu(wrap);
     } else if (act === "askdel") askDelete(wrap);
   });
 
@@ -888,9 +1028,15 @@
   let gesture = null;
   let suppressClickUntil = 0;
   const SW = 80; // 삭제 버튼 자리
-  function closeSwipe() {
-    $$(".rowwrap.open").forEach((w) => { w.classList.remove("open"); const r = w.querySelector(".row"); r.style.transform = ""; setTimeout(() => w.classList.remove("swiping"), 220); });
+  // 삭제 네모: 줄이 밀린 만큼 커짐 (줄 끝과 12px, 오른쪽 끝과 12px)
+  const delW = (w, x) => { const b = w.querySelector(".delbtn"); if (b) b.style.width = Math.max(0, -x - 24) + "px"; };
+  function shutRow(w) {
+    w.classList.remove("open", "rowdrag");
+    w.querySelector(".row").style.transform = "";
+    delW(w, 0);
+    setTimeout(() => { if (!w.classList.contains("open") && !w.classList.contains("rowdrag")) { w.classList.remove("swiping"); const b = w.querySelector(".delbtn"); if (b) b.style.width = ""; } }, 220);
   }
+  function closeSwipe() { $$(".rowwrap.open").forEach(shutRow); }
 
   const pager = $("#pager");
   pager.addEventListener("pointerdown", (e) => {
@@ -901,9 +1047,6 @@
     const wrap = e.target.closest(".rowwrap:not(.add):not(.ev)");
     const inEditor = e.target.closest(".ed");
     gesture = { x: e.clientX, y: e.clientY, wrap, axis: null, dx: 0, inEditor, id: e.pointerId };
-    if (wrap && UI.tab === 0 && !wrap.classList.contains("habit") && !e.target.closest("input,textarea")) {
-      gesture.lp = setTimeout(() => { if (gesture && !gesture.axis) { gesture.done = true; suppressClickUntil = performance.now() + 500; haptic(); openItemMenu(wrap); } }, 450);
-    }
   });
   pager.addEventListener("pointermove", (e) => {
     const g = gesture;
@@ -917,7 +1060,7 @@
         if (g.wrap && UI.tab === 0 && !g.wrap.classList.contains("habit") && (dx < 0 || g.wrap.classList.contains("open"))) g.mode = "row";
         else if (g.inEditor && window.getSelection && String(window.getSelection()).length) g.mode = null;
         else g.mode = UI.tab === 0 ? "month" : null; // 옆으로 밀면 달 이동 (메모에선 아무 일 없음)
-        if (g.mode === "row") { closeOthers(g.wrap); g.wrap.classList.add("swiping"); g.base = g.wrap.classList.contains("open") ? -SW : 0; }
+        if (g.mode === "row") { closeOthers(g.wrap); g.wrap.classList.add("swiping", "rowdrag"); g.base = g.wrap.classList.contains("open") ? -SW : 0; }
         if (g.mode === "month") { g.cal = $("#cal"); if (g.cal) g.cal.classList.add("drag"); }
         // 옆으로 미는 동안 위아래 스크롤이 같이 움직이지 않게
         $$(".page").forEach((p) => p.classList.add("lock"));
@@ -928,11 +1071,13 @@
     if (g.mode === "row") {
       const x = Math.min(0, g.base + dx);
       g.wrap.querySelector(".row").style.transform = "translateX(" + x + "px)";
+      delW(g.wrap, x);
       const far = x < -pager.clientWidth * 0.45;
       if (far !== !!g.far) { g.far = far; if (far) haptic(); }
     } else if (g.mode === "month" && g.cal) {
-      g.cal.style.transform = "translateX(" + dx * 0.35 + "px)";
-      g.cal.style.opacity = String(1 - Math.min(Math.abs(dx) / pager.clientWidth, 0.5));
+      // 손가락을 그대로 따라오게
+      g.cal.style.transform = "translateX(" + dx * 0.85 + "px)";
+      g.cal.style.opacity = String(1 - Math.min(Math.abs(dx) / pager.clientWidth, 1) * 0.5);
     }
   });
   pager.addEventListener("touchmove", (e) => { if (gesture && gesture.axis === "x" && gesture.mode) e.preventDefault(); }, { passive: false });
@@ -947,20 +1092,46 @@
     if (g.mode === "row") {
       const x = g.base + g.dx;
       const row = g.wrap.querySelector(".row");
-      if (x < -pager.clientWidth * 0.45) { row.style.transform = "translateX(-" + SW + "px)"; g.wrap.classList.add("open"); askDelete(g.wrap); }
-      else if (x < -40) { row.style.transform = "translateX(-" + SW + "px)"; g.wrap.classList.add("open"); }
-      else { row.style.transform = ""; g.wrap.classList.remove("open"); setTimeout(() => g.wrap.classList.remove("swiping"), 220); }
+      g.wrap.classList.remove("rowdrag");
+      if (x < -40) { row.style.transform = "translateX(-" + SW + "px)"; delW(g.wrap, -SW); g.wrap.classList.add("open"); if (x < -pager.clientWidth * 0.45) askDelete(g.wrap); }
+      else shutRow(g.wrap);
     } else if (g.mode === "month") {
-      const go = Math.abs(g.dx) > Math.min(70, pager.clientWidth * 0.18) ? (g.dx < 0 ? 1 : -1) : 0;
+      const go = Math.abs(g.dx) > Math.min(60, pager.clientWidth * 0.15) ? (g.dx < 0 ? 1 : -1) : 0;
       if (!go) { if (g.cal) { g.cal.classList.remove("drag"); g.cal.style.transform = ""; g.cal.style.opacity = ""; } return; }
       haptic();
-      goMonth(go);
-      renderTodo();
-      const cal = $("#cal");
-      if (cal) { cal.classList.add(go > 0 ? "in-r" : "in-l"); setTimeout(() => cal.classList.remove("in-r", "in-l"), 260); }
+      slideMonth(go, null, g.cal);
     }
   }
-  function closeOthers(keep) { $$(".rowwrap.open").forEach((w) => { if (w !== keep) { w.classList.remove("open", "swiping"); w.querySelector(".row").style.transform = ""; } }); }
+  // 달 넘기기: 지금 달이 밀려 나가고 다음 달이 옆에서 미끄러져 들어옴 (두욱~)
+  let sliding = false;
+  function slideMonth(go, selK, cal0) {
+    if (sliding) return;
+    const cal = cal0 || $("#cal");
+    const w = pager.clientWidth;
+    const swap = () => {
+      goMonth(go);
+      if (selK) UI.sel = selK;
+      renderTodo();
+      const nc = $("#cal");
+      if (!nc) { sliding = false; return; }
+      nc.classList.add("drag");
+      nc.style.transform = "translateX(" + go * w * 0.45 + "px)";
+      nc.style.opacity = "0";
+      nc.getBoundingClientRect();
+      nc.classList.remove("drag");
+      nc.classList.add("slidein");
+      nc.style.transform = ""; nc.style.opacity = "";
+      setTimeout(() => { nc.classList.remove("slidein"); sliding = false; }, 380);
+    };
+    if (!cal) { swap(); return; }
+    sliding = true;
+    cal.classList.remove("drag");
+    cal.classList.add("slideout");
+    cal.style.transform = "translateX(" + -go * w * 0.45 + "px)";
+    cal.style.opacity = "0";
+    setTimeout(swap, 150);
+  }
+  function closeOthers(keep) { $$(".rowwrap.open").forEach((w) => { if (w !== keep) shutRow(w); }); }
   pager.addEventListener("pointerup", endGesture);
   pager.addEventListener("pointercancel", (e) => { if (gesture && gesture.mode === "month") gesture.dx = 0; if (gesture && gesture.mode === "row") gesture.dx = 0; endGesture(e); });
   pager.addEventListener("contextmenu", (e) => { if (e.target.closest(".rowwrap")) e.preventDefault(); });
@@ -1007,7 +1178,7 @@
       const K = kOf(wrap);
       const it = items(c.id, K).find((x) => x.id === id);
       if (!it) return;
-      const acts = [{ label: "편집", fn: () => openTaskInput(wrap, c, { it, K }) },
+      const acts = [{ label: "편집", fn: () => openAddSheet(c, { it, K }) },
         { label: "날짜 변경", fn: () => pickRange(K, K, (v) => {
           // 여러 날 일정은 기간 길이를 그대로 두고 옮김
           const n = Object.assign({}, it);
@@ -1023,7 +1194,7 @@
     }
     const it = items(c.id, UI.sel).find((x) => x.id === id);
     if (!it) return;
-    const acts = [{ label: "편집", fn: () => editItem(wrap) }];
+    const acts = [{ label: "편집", fn: () => (c.type === "record" ? openDietSheet(c, it) : editItem(wrap)) }];
     if (c.type !== "record") acts.push({ label: "날짜 변경", fn: () => pickRange(UI.sel, UI.sel, (v) => moveItem(c, id, v), null, true) });
     if (items(c.id, UI.sel).length > 1) acts.push({ label: "순서 변경", fn: openReorder });
     acts.push({ label: "삭제", red: true, fn: () => confirmDel(it.t, josa(it.t) + " 삭제할까요?", () => { setItems(c.id, UI.sel, items(c.id, UI.sel).filter((x) => x.id !== id)); refresh(); }) });
@@ -1295,7 +1466,7 @@
     $("#hDone").onclick = () => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); done(); };
     const box = $("#hl", layer);
     const paint = (focusDraft) => {
-      box.innerHTML = list().map((h) => '<div class="hrow" data-h="' + h.id + '"><div class="hline"><button data-hdel aria-label="' + esc(h.t) + ' 삭제">' + IC.minus + '</button><div class="tt"><b>' + esc(h.t) + "</b></div>" + daysHTML(h) + "</div>" + chipsHTML(h) + "</div>").join("") +
+      box.innerHTML = list().map((h) => '<div class="hrow" data-h="' + h.id + '"><div class="hline"><button data-hdel aria-label="' + esc(h.t) + ' 삭제">' + IC.minus + '</button><div class="tt"><b>' + esc(h.t) + "</b></div>" + daysHTML(h) + (list().length > 1 ? '<span class="hgrip" aria-label="순서 변경">' + IC.grip + "</span>" : "") + "</div>" + chipsHTML(h) + "</div>").join("") +
         (draft ? '<div class="hrow draft"><div class="hline"><span class="plusc">' + IC.plus + '</span><div class="tt"><input id="hNew" placeholder="습관 이름" maxlength="30" enterkeyhint="done" value="' + esc(draft.t) + '"></div>' + daysHTML(draft) + "</div>" + chipsHTML(draft) + "</div>"
           : '<button class="sheet-r addr" id="hAdd"><span class="plusc">' + IC.plus + '</span><span class="nm">습관 추가</span></button>');
       $$(".hrow[data-h]", box).forEach((r) => {
@@ -1313,6 +1484,39 @@
           }, () => openHabitSetup());
         };
       });
+      // 오른쪽 손잡이로 순서 바꾸기
+      $$(".hgrip", box).forEach((g) => g.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        const rows = $$(".hrow[data-h]", box);
+        const row = g.closest(".hrow");
+        const from = rows.indexOf(row);
+        const rects = rows.map((r) => r.getBoundingClientRect());
+        const hh = rects[from].height;
+        let to = from;
+        g.setPointerCapture(e.pointerId);
+        row.classList.add("hdrag");
+        haptic();
+        const y0 = e.clientY;
+        const mv = (ev) => {
+          const dy = ev.clientY - y0;
+          row.style.transform = "translateY(" + dy + "px)";
+          const mid = rects[from].top + hh / 2 + dy;
+          to = from;
+          rects.forEach((r, i) => { if (i > from && mid > r.top + r.height / 2) to = i; if (i < from && mid < r.top + r.height / 2 && to === from) to = i; });
+          rows.forEach((r, i) => {
+            if (r === row) return;
+            const sh = from < to && i > from && i <= to ? -hh : from > to && i < from && i >= to ? hh : 0;
+            r.style.transition = "transform .15s"; r.style.transform = sh ? "translateY(" + sh + "px)" : "";
+          });
+        };
+        const up = () => {
+          g.removeEventListener("pointermove", mv); g.removeEventListener("pointerup", up); g.removeEventListener("pointercancel", up);
+          if (to !== from) { const arr = list(); const [m] = arr.splice(from, 1); arr.splice(to, 0, m); save(); haptic(); }
+          paint();
+        };
+        g.addEventListener("pointermove", mv); g.addEventListener("pointerup", up); g.addEventListener("pointercancel", up);
+      }));
       const add = $("#hAdd", box);
       if (add) add.onclick = () => { draft = NEW(); paint(true); };
       const dr = $(".hrow.draft", box);
@@ -2008,6 +2212,8 @@
     root.setProperty("--vvh", h + "px");
     root.setProperty("--vvtop", top + "px");
     root.setProperty("--kb", Math.max(0, Math.round(window.innerHeight - h - top)) + "px");
+    const kb = Math.max(0, Math.round(window.innerHeight - h - top));
+    if (kb > 150) { if (Math.abs(kb - kbGuess) > 4) { kbGuess = kb; try { localStorage.setItem("kbh", kb); } catch (e) {} } $$(".fsheet[data-guess]").forEach((x) => { delete x.dataset.guess; x.style.bottom = ""; }); }
     if (lastVVH && h < lastVVH - 80) setTimeout(keepCaretVisible, 60);
     lastVVH = h;
   }
