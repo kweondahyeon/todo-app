@@ -294,13 +294,15 @@
       if (has) { inner = '<div class="val">' + esc(b) + "</div>"; cls = " numc"; }
     } else if (c.type === "event") {
       const hn = holiday(k);
+      const wd = parseKey(k).getDay();
       if (hn) cls = " hol";
+      else if (wd === 0 || wd === 6) cls = " wkend";
       const evs = (UI.evIdx && UI.evIdx[k]) || [];
       has = evs.length > 0;
       const BAR = '<svg width="4" height="10" viewBox="0 0 4 10" fill="none" aria-hidden="true"><path d="M1 2L1 9" stroke="currentColor" stroke-width="1.2"/></svg>';
       // 여러 날 일정은 칸마다 "이름(몇째 날)" — 이름이 길어도 (2)는 잘리지 않게 따로
-      const lines = (hn ? ['<div class="ln hl"><i class="ei"><span class="en">' + esc(hn) + "</span></i></div>"] : []).concat(
-        evs.map((x) => '<div class="ln">' + BAR + '<i class="ei"><span class="en">' + esc(x.it.t) + "</span>" + (x.s === x.e ? "" : '<span class="eno">\u00a0(' + (Math.round((parseKey(k) - parseKey(x.s)) / 864e5) + 1) + "일)</span>") + "</i></div>"));
+      const lines = (hn ? ['<div class="ln hl"><i>' + esc(hn) + "</i></div>"] : []).concat(
+        evs.map((x) => '<div class="ln">' + BAR + "<i>" + esc(x.it.t) + "</i></div>"));
       if (lines.length) inner = '<div class="pv">' + (lines.length >= 4 ? lines.slice(0, 2).join("") + '<div class="more">+' + (lines.length - 2) + "</div>" : lines.join("")) + "</div>";
     } else if (c.type === "habit") {
       const list = dayHabits(c.id, k);
@@ -339,6 +341,17 @@
     let html = "";
     for (let i = 0; i < cells.length; i += 7) html += '<div class="wk">' + cells.slice(i, i + 7).join("") + "</div>";
     box.innerHTML = html;
+    fitLines(box);
+  }
+  // 칸에 안 들어가는 글자는 '..'로 (한 글자라도 더 보이게)
+  function fitLines(box) {
+    $$(".ln i", box).forEach((el) => {
+      if (el.scrollWidth <= el.clientWidth + 0.5) return;
+      const full = el.textContent;
+      let lo = 0, hi = full.length;
+      while (lo < hi) { const mid = (lo + hi + 1) >> 1; el.textContent = full.slice(0, mid).trimEnd() + ".."; if (el.scrollWidth <= el.clientWidth + 0.5) lo = mid; else hi = mid - 1; }
+      el.textContent = full.slice(0, Math.max(1, lo)).trimEnd() + "..";
+    });
   }
 
   const delbg = '<div class="delbg"><button class="delbtn" data-act="askdel" aria-label="삭제">' + IC.trash + "</button></div>";
@@ -349,7 +362,7 @@
     else if (c.type === "record") lead = '<button class="mdd" data-mdd aria-haspopup="listbox"><span>' + esc(it.meal || "끼니") + "</span>" + IC.chev + "</button>";
     const ev = c.type === "event";
     const x = ev && it.__s ? { s: it.__s, e: it.e && it.e > it.__s ? it.e : it.__s } : ev ? { s: UI.sel, e: it.e && it.e > UI.sel ? it.e : UI.sel } : null;
-    const side = x && x.s !== x.e ? '<span class="side">' + rangeLabel(x) + "</span>" : "";
+    const side = x && x.s !== x.e ? '<span class="side">' + (Math.round((parseKey(UI.sel) - parseKey(x.s)) / 864e5) + 1) + "/" + spanDays(x) + "일차 (" + shortDate(x.s) + " ~ " + shortDate(x.e) + ")</span>" : "";
     return '<div class="rowwrap' + (it.__s ? " cont" : "") + '" data-id="' + it.id + '"' + (it.__s ? ' data-es="' + it.__s + '"' : "") + ">" + delbg + '<div class="row' + (c.type === "check" || ev ? "" : " nocheck") + '">' + lead + '<div class="txt" data-act="edit">' + esc(it.t) + "</div>" + side + "</div></div>";
   }
 
@@ -610,9 +623,9 @@
     const c = cat();
     if (t.dataset.day) {
       const dk = t.dataset.day;
+      if (t.classList.contains("out")) return; // 앞뒤 달 칸은 눌러도 달이 넘어가지 않음 (넘기기는 스와이프·화살표로만)
       UI.sel = dk;
-      if (t.classList.contains("out")) { const d = parseKey(dk); UI.y = d.getFullYear(); UI.m = d.getMonth(); renderTodo(); }
-      else refresh();
+      refresh();
       return;
     }
     const act = t.dataset.act;
@@ -694,14 +707,20 @@
     const id = wrap.dataset.id;
     let name;
     if (id === "__num") name = String(bucket(c.id)[UI.sel]);
-    else { const it = items(c.id, kOf(wrap)).find((x) => x.id === id); name = it ? it.t : ""; }
-    confirmDel(name, josa(name) + " 삭제할까요?", () => {
+    let rest = "";
+    if (id !== "__num") { const it = items(c.id, kOf(wrap)).find((x) => x.id === id); name = it ? it.t : ""; rest = multiDel(it, kOf(wrap)); }
+    confirmDel(name, rest || josa(name) + " 삭제할까요?", () => {
       if (id === "__num") { delete bucket(c.id)[UI.sel]; save(); }
       else setItems(c.id, kOf(wrap), items(c.id, kOf(wrap)).filter((x) => x.id !== id));
       refresh();
     }, () => closeSwipe());
   }
 
+  // 여러 날 약속 지울 때: "나트랑여행 5일치 일정을 / 모두 삭제할까요?"
+  function multiDel(it, k) {
+    if (!it || !it.e || it.e <= k) return "";
+    return " " + spanDays({ s: k, e: it.e }) + "일치 일정을<br>모두 삭제할까요?";
+  }
   function keepFocusTap(el, fn) {
     let touched = false;
     el.addEventListener("touchstart", (e) => { if (!e.target.closest("button")) return; e.preventDefault(); touched = true; fn(e); }, { passive: false });
@@ -724,7 +743,7 @@
     $(".dlgdim", box).onclick = () => { close(); onNo && onNo(); };
     $(".go", box).onclick = () => { close(); onYes && onYes(); };
   }
-  const confirmDel = (name, rest, onYes, onNo, yes) => dialog("<b>" + esc(name) + "</b>" + esc(rest), yes || "삭제", onYes, onNo);
+  const confirmDel = (name, rest, onYes, onNo, yes) => dialog("<b>" + esc(name) + "</b>" + rest, yes || "삭제", onYes, onNo);
   const info = (t) => dialog(esc(t), "확인", null, null, null);
 
   // 아이폰 기본 액션 시트
@@ -860,7 +879,7 @@
       const acts = [{ label: "편집", fn: () => editItem(wrap) },
         { label: "날짜 변경", fn: () => pickRange(K, E, (s0, e0) => moveEv(s0, e0)) }];
       if (!wrap.dataset.es && items(c.id, UI.sel).length > 1) acts.push({ label: "순서 변경", fn: openReorder });
-      acts.push({ label: "삭제", red: true, fn: () => confirmDel(it.t, josa(it.t) + " 삭제할까요?", () => { setItems(c.id, K, items(c.id, K).filter((x) => x.id !== id)); refresh(); }) });
+      acts.push({ label: "삭제", red: true, fn: () => confirmDel(it.t, multiDel(it, K) || josa(it.t) + " 삭제할까요?", () => { setItems(c.id, K, items(c.id, K).filter((x) => x.id !== id)); refresh(); }) });
       actionSheet(it.t, acts);
       return;
     }
@@ -1213,7 +1232,7 @@
 
   // 모든 달·모든 분류 기록 지우기 (메모는 그대로) — 두 번 확인
   function askResetAll() {
-    dialog("<b>모든 기록을 초기화하시겠어요?</b><br>초기화 후에는 되돌릴 수 없어요.", "삭제", () => {
+    dialog('<b>모든 기록을 초기화하시겠어요?</b><span class="dsub">초기화 후에는 되돌릴 수 없어요.</span>', "삭제", () => {
       setTimeout(() => dialog("<b>정말 삭제할까요?</b>", "삭제", () => {
         S.data = {}; S.rate = {}; S.habit = {};
         save(); saveNow(); refresh();
