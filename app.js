@@ -36,10 +36,10 @@
   };
   // 메모 도구 (같은 굵기·크기로 정돈)
   const TOOLS = {
-    bold: SV(20, 20, '<path d="M6 3.5h5a3.25 3.25 0 0 1 0 6.5H6zM6 10h6a3.25 3.25 0 0 1 0 6.5H6z" ' + ST + ' stroke-width="2"/>'),
-    check: SV(20, 20, '<rect x="3" y="3" width="14" height="14" rx="4" ' + ST + ' stroke-width="1.7"/><path d="M13 7.5L8.8 11.7 7 9.9" ' + ST + ' stroke-width="1.7"/>'),
-    bullet: SV(20, 20, '<circle cx="4.5" cy="5.5" r="1.3" fill="currentColor"/><circle cx="4.5" cy="10" r="1.3" fill="currentColor"/><circle cx="4.5" cy="14.5" r="1.3" fill="currentColor"/><path d="M8.5 5.5h8M8.5 10h8M8.5 14.5h8" ' + ST + ' stroke-width="1.7"/>'),
-    divider: SV(20, 20, '<path d="M3 10h14" ' + ST + ' stroke-width="1.7"/>'),
+    bold: SV(20, 20, '<path d="M6 3.5h4.8a3.1 3.1 0 0 1 0 6.2H6zM6 9.7h5.6a3.4 3.4 0 0 1 0 6.8H6z"' + TW + "/>"),
+    check: TIC.check,
+    bullet: SV(20, 20, '<path d="M4 5.5h.01M4 10h.01M4 14.5h.01" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M8 5.5h9M8 10h9M8 14.5h9"' + TW + "/>"),
+    divider: SV(20, 20, '<path d="M3 10h14"' + TW + "/>"),
   };
 
   // ============ 도우미 ============
@@ -112,8 +112,27 @@
   let S = DEFAULT();
   const UI = { cat: "todo", sel: todayKey(), y: 0, m: 0, tab: 0 };
   let saveT = 0;
-  function save() { S.updatedAt = Date.now(); clearTimeout(saveT); saveT = setTimeout(() => DB.set("state", S), 250); Sync.schedule(); }
-  function saveNow() { clearTimeout(saveT); DB.set("state", S); }
+  function save() { S.updatedAt = Date.now(); clearTimeout(saveT); saveT = setTimeout(() => DB.set("state", compact(S)), 250); Sync.schedule(); }
+  function saveNow() { clearTimeout(saveT); DB.set("state", compact(S)); }
+  // 오래 써도 가볍게: 빈 날짜·빈 목록·지운 분류의 찌꺼기·기본값(안 한 일) 표시를 저장하지 않음
+  function compact(st) {
+    const ids = {};
+    st.cats.forEach((c) => { ids[c.id] = 1; });
+    ["data", "rate", "habit"].forEach((sec) => {
+      const o = st[sec] || {};
+      Object.keys(o).forEach((cid) => {
+        const b = o[cid];
+        if (!ids[cid] || !b || typeof b !== "object") { delete o[cid]; return; }
+        Object.keys(b).forEach((k) => {
+          const v = b[k];
+          if (v === "" || v == null || (Array.isArray(v) && !v.length)) delete b[k];
+          else if (Array.isArray(v)) v.forEach((it) => { if (it && typeof it === "object" && it.d === false) delete it.d; });
+        });
+        if (!Object.keys(b).length) delete o[cid];
+      });
+    });
+    return st;
+  }
 
   const cat = () => S.cats.find((c) => c.id === UI.cat) || S.cats[0];
   const bucket = (cid) => (S.data[cid] = S.data[cid] || {});
@@ -123,13 +142,22 @@
 
   // ---- 습관 ----
   const habitsOf = (cid, y, m) => ((S.habit[cid] || {})[ymKey(y, m)] || []);
-  const isDue = (h, d) => d >= (h.start || 1) && (d - (h.start || 1)) % Math.max(1, h.every || 1) === 0;
+  // 요일로 정한 습관(days: 0=일 … 6=토)은 그 요일에, 예전 간격 습관은 n일마다
+  const ALLD = [0, 1, 2, 3, 4, 5, 6];
+  const WORDER = [1, 2, 3, 4, 5, 6, 0]; // 월요일부터
+  const isDue = (h, dt) => (Array.isArray(h.days) ? h.days.indexOf(dt.getDay()) >= 0 : dt.getDate() >= (h.start || 1) && (dt.getDate() - (h.start || 1)) % Math.max(1, h.every || 1) === 0);
   function dayHabits(cid, k) {
     const dt = parseKey(k);
     const done = items(cid, k);
-    return habitsOf(cid, dt.getFullYear(), dt.getMonth()).filter((h) => isDue(h, dt.getDate()) || done.indexOf(h.id) >= 0).map((h) => ({ h, done: done.indexOf(h.id) >= 0 }));
+    return habitsOf(cid, dt.getFullYear(), dt.getMonth()).filter((h) => isDue(h, dt) || done.indexOf(h.id) >= 0).map((h) => ({ h, done: done.indexOf(h.id) >= 0 }));
   }
   const everyLabel = (n) => (n <= 1 ? "매일" : n + "일마다");
+  const habitLabel = (h) => {
+    if (!Array.isArray(h.days)) return everyLabel(h.every);
+    if (h.days.length === 7) return "매일";
+    if (!h.days.length) return "요일 없음";
+    return WORDER.filter((x) => h.days.indexOf(x) >= 0).map((x) => WD[x]).join("·");
+  };
 
   // ---- 식단 ----
   const MEALS = ["아침", "점심", "저녁", "간식"];
@@ -149,6 +177,15 @@
     UI.sel = key(t);
     UI.y = t.getFullYear();
     UI.m = t.getMonth();
+  }
+
+  // 달 이동: 다른 달은 1일, 이번 달로 돌아오면 오늘
+  function goMonth(delta) {
+    const d = new Date(UI.y, UI.m + delta, 1);
+    const t = new Date();
+    if (d.getFullYear() === t.getFullYear() && d.getMonth() === t.getMonth()) { goToday(); return; }
+    UI.y = d.getFullYear(); UI.m = d.getMonth();
+    UI.sel = key(d);
   }
 
   // ============ 뼈대 ============
@@ -304,12 +341,12 @@
       const pm = new Date(y, m - 1, 1);
       const prev = habitsOf(c.id, pm.getFullYear(), pm.getMonth());
       list.innerHTML = '<div class="empty"><p>이번 달 습관을 등록해 주세요</p>' +
-        (prev.length ? '<button class="sbtn" data-act="hcopy">' + (pm.getMonth() + 1) + "월 습관 그대로 쓰기</button>" : "") +
+        (prev.length ? '<button class="sbtn" data-act="hcopy">' + "지난달 습관 불러오기</button>" : "") +
         '<button class="sbtn' + (prev.length ? " soft" : "") + '" data-act="hsetup">등록하기</button></div>';
       return;
     }
     const rows = dayHabits(c.id, UI.sel);
-    list.innerHTML = rows.map((x) => '<div class="rowwrap habit" data-hid="' + x.h.id + '"><div class="row"><button class="cb" data-act="htoggle" aria-label="완료">' + (x.done ? IC.checkOn : '<div class="box"></div>') + '</button><div class="txt" data-act="htoggle">' + esc(x.h.t) + '</div><span class="side">' + everyLabel(x.h.every) + "</span></div></div>").join("") +
+    list.innerHTML = rows.map((x) => '<div class="rowwrap habit" data-hid="' + x.h.id + '"><div class="row"><button class="cb" data-act="htoggle" aria-label="완료">' + (x.done ? IC.checkOn : '<div class="box"></div>') + '</button><div class="txt" data-act="htoggle">' + esc(x.h.t) + '</div><span class="side">' + habitLabel(x.h) + "</span></div></div>").join("") +
       (rows.length ? "" : '<div class="row nocheck"><div class="txt ph">이날은 할 습관이 없어요</div></div>') +
       '<div class="hedit"><button class="pill" data-act="hsetup">이번 달 습관 편집</button></div>';
   }
@@ -347,7 +384,7 @@
     if (!add) return;
     const c = cat();
     startInput(add, "", (val, keep) => {
-      if (val) { setItems(c.id, UI.sel, items(c.id, UI.sel).concat([{ id: uid(), t: val, d: false }])); haptic(); }
+      if (val) { setItems(c.id, UI.sel, items(c.id, UI.sel).concat([{ id: uid(), t: val }])); haptic(); }
       refresh();
     }, { placeholder: "탭하여 입력" });
   }
@@ -437,10 +474,7 @@
     const wrap = t.closest(".rowwrap");
     if (wrap && wrap.classList.contains("open") && act !== "askdel") { closeSwipe(); return; }
     if (act === "prev" || act === "next") {
-      const d = new Date(UI.y, UI.m + (act === "prev" ? -1 : 1), 1);
-      UI.y = d.getFullYear(); UI.m = d.getMonth();
-      const day = Math.min(parseKey(UI.sel).getDate(), new Date(UI.y, UI.m + 1, 0).getDate());
-      UI.sel = UI.y + "-" + pad2(UI.m + 1) + "-" + pad2(day);
+      goMonth(act === "prev" ? -1 : 1);
       renderTodo();
     } else if (act === "cats") openCatSheet();
     else if (act === "add") { if (!t.querySelector("textarea")) focusAddRow(); }
@@ -462,7 +496,7 @@
       const pm = new Date(dt.getFullYear(), dt.getMonth() - 1, 1);
       const start = startDayFor(dt.getFullYear(), dt.getMonth());
       const hm = (S.habit[c.id] = S.habit[c.id] || {});
-      hm[ymKey(dt.getFullYear(), dt.getMonth())] = habitsOf(c.id, pm.getFullYear(), pm.getMonth()).map((h) => ({ id: uid(), t: h.t, every: h.every, start }));
+      hm[ymKey(dt.getFullYear(), dt.getMonth())] = habitsOf(c.id, pm.getFullYear(), pm.getMonth()).map((h) => (Array.isArray(h.days) ? { id: uid(), t: h.t, days: h.days.slice() } : { id: uid(), t: h.t, every: h.every, start }));
       save(); refresh(); toast("지난달 습관을 가져왔어요");
     } else if (act === "rate") {
       const r = rates(c.id);
@@ -590,9 +624,9 @@
       if (g.axis === "x") {
         if (g.wrap && UI.tab === 0 && !g.wrap.classList.contains("habit") && (dx < 0 || g.wrap.classList.contains("open"))) g.mode = "row";
         else if (g.inEditor && window.getSelection && String(window.getSelection()).length) g.mode = null;
-        else g.mode = "tab";
+        else g.mode = UI.tab === 0 ? "month" : null; // 옆으로 밀면 달 이동 (메모에선 아무 일 없음)
         if (g.mode === "row") { closeOthers(g.wrap); g.wrap.classList.add("swiping"); g.base = g.wrap.classList.contains("open") ? -SW : 0; }
-        if (g.mode === "tab") pages.classList.add("drag");
+        if (g.mode === "month") { g.cal = $("#cal"); if (g.cal) g.cal.classList.add("drag"); }
         // 옆으로 미는 동안 위아래 스크롤이 같이 움직이지 않게
         $$(".page").forEach((p) => p.classList.add("lock"));
       }
@@ -604,10 +638,9 @@
       g.wrap.querySelector(".row").style.transform = "translateX(" + x + "px)";
       const far = x < -pager.clientWidth * 0.45;
       if (far !== !!g.far) { g.far = far; if (far) haptic(); }
-    } else if (g.mode === "tab") {
-      let off = -UI.tab * pager.clientWidth + dx;
-      off = Math.max(-pager.clientWidth - 40, Math.min(40, off));
-      pages.style.transform = "translateX(" + off + "px)";
+    } else if (g.mode === "month" && g.cal) {
+      g.cal.style.transform = "translateX(" + dx * 0.35 + "px)";
+      g.cal.style.opacity = String(1 - Math.min(Math.abs(dx) / pager.clientWidth, 0.5));
     }
   });
   pager.addEventListener("touchmove", (e) => { if (gesture && gesture.axis === "x" && gesture.mode) e.preventDefault(); }, { passive: false });
@@ -625,18 +658,19 @@
       if (x < -pager.clientWidth * 0.45) { row.style.transform = "translateX(-" + SW + "px)"; g.wrap.classList.add("open"); askDelete(g.wrap); }
       else if (x < -40) { row.style.transform = "translateX(-" + SW + "px)"; g.wrap.classList.add("open"); }
       else { row.style.transform = ""; g.wrap.classList.remove("open"); setTimeout(() => g.wrap.classList.remove("swiping"), 220); }
-    } else if (g.mode === "tab") {
-      pages.classList.remove("drag");
-      const w = pager.clientWidth;
-      let i = UI.tab;
-      if (g.dx < -w * 0.18 && i === 0) i = 1;
-      else if (g.dx > w * 0.18 && i === 1) i = 0;
-      setTab(i);
+    } else if (g.mode === "month") {
+      const go = Math.abs(g.dx) > Math.min(70, pager.clientWidth * 0.18) ? (g.dx < 0 ? 1 : -1) : 0;
+      if (!go) { if (g.cal) { g.cal.classList.remove("drag"); g.cal.style.transform = ""; g.cal.style.opacity = ""; } return; }
+      haptic();
+      goMonth(go);
+      renderTodo();
+      const cal = $("#cal");
+      if (cal) { cal.classList.add(go > 0 ? "in-r" : "in-l"); setTimeout(() => cal.classList.remove("in-r", "in-l"), 260); }
     }
   }
   function closeOthers(keep) { $$(".rowwrap.open").forEach((w) => { if (w !== keep) { w.classList.remove("open", "swiping"); w.querySelector(".row").style.transform = ""; } }); }
   pager.addEventListener("pointerup", endGesture);
-  pager.addEventListener("pointercancel", (e) => { if (gesture && gesture.mode === "tab") { pages.classList.remove("drag"); setTab(UI.tab); } if (gesture && gesture.mode === "row") gesture.dx = 0; endGesture(e); });
+  pager.addEventListener("pointercancel", (e) => { if (gesture && gesture.mode === "month") gesture.dx = 0; if (gesture && gesture.mode === "row") gesture.dx = 0; endGesture(e); });
   pager.addEventListener("contextmenu", (e) => { if (e.target.closest(".rowwrap")) e.preventDefault(); });
 
   // ---- 길게 누르기 메뉴 (아이폰 기본 액션 시트) ----
@@ -906,30 +940,53 @@
     const hm = (S.habit[c.id] = S.habit[c.id] || {});
     const K = ymKey(y, m);
     const list = () => (hm[K] = hm[K] || []);
-    let draft = null; // 새 습관: 이름과 간격을 한 줄에서 같이 정함
+    let draft = null; // 새 습관: 이름과 요일을 같이 정함 (처음엔 매일)
+    const NEW = () => ({ t: "", days: ALLD.slice() });
+    const daysOf = (h) => (Array.isArray(h.days) ? h.days : (h.every || 1) <= 1 ? ALLD.slice() : []);
     const done = () => {
-      if (draft && draft.t.trim()) list().push({ id: uid(), t: draft.t.trim(), every: draft.every, start: 1 });
+      if (draft && draft.t.trim()) list().push({ id: uid(), t: draft.t.trim(), days: draft.days.slice() });
       draft = null;
       if (!list().length) delete hm[K];
       save(); layer.innerHTML = ""; refresh();
     };
-    const preview = (every) => { if (every <= 1) return "매일"; const ds = []; for (let d = 1; d <= days && ds.length < 7; d += every) ds.push(d); return ds.join(" · ") + " …"; };
-    const stepHTML = (every) => '<div class="step"><button data-hm aria-label="간격 줄이기"' + (every <= 1 ? " disabled" : "") + ">" + IC.minus12 + "</button><span>" + everyLabel(every) + '</span><button data-hp aria-label="간격 늘리기"' + (every >= 15 ? " disabled" : "") + ">" + IC.plus + "</button></div>";
+    const CHK_ON = SV(20, 20, '<rect x="2.5" y="2.5" width="15" height="15" rx="4.5" fill="currentColor"/><path d="M6.8 10.2l2.2 2.2 4.2-4.4" stroke="var(--bg)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>');
+    const CHK_OFF = SV(20, 20, '<rect x="3" y="3" width="14" height="14" rx="4"' + TW + "/>");
+    const daysHTML = (h) => {
+      const d = daysOf(h), all = d.length === 7;
+      return '<button class="hall' + (all ? " on" : "") + '" data-all aria-pressed="' + all + '">' + (all ? CHK_ON : CHK_OFF) + "<span>매일</span></button>";
+    };
+    const chipsHTML = (h) => {
+      const d = daysOf(h);
+      return '<div class="wds">' + WORDER.map((x) => '<button class="wd' + (d.indexOf(x) >= 0 ? " on" : "") + '" data-wd="' + x + '" aria-pressed="' + (d.indexOf(x) >= 0) + '">' + WD[x] + "</button>").join("") + "</div>" +
+        (!Array.isArray(h.days) && (h.every || 1) > 1 ? '<p class="hold">지금은 ' + h.every + "일마다예요. 요일을 누르면 요일로 바뀌어요.</p>" : "");
+    };
+    // 요일 하나 켜고 끄기 / 매일 켜고 끄기
+    const flip = (h, b) => {
+      let d = daysOf(h).slice();
+      if (b.hasAttribute("data-all")) d = d.length === 7 ? [] : ALLD.slice();
+      else { const x = +b.dataset.wd; d = d.indexOf(x) >= 0 ? d.filter((y) => y !== x) : d.concat([x]); }
+      h.days = d; delete h.every; delete h.start;
+    };
+    const syncRow = (r, h) => {
+      const d = daysOf(h), all = d.length === 7;
+      const a = $("[data-all]", r);
+      a.classList.toggle("on", all); a.setAttribute("aria-pressed", all); a.firstElementChild.outerHTML = all ? CHK_ON : CHK_OFF;
+      $$("[data-wd]", r).forEach((w) => { const on = d.indexOf(+w.dataset.wd) >= 0; w.classList.toggle("on", on); w.setAttribute("aria-pressed", on); });
+      const hold = $(".hold", r); if (hold) hold.remove();
+    };
     // 시트는 한 번만 그리고, 바뀌는 줄만 다시 그려서 움찔거리지 않게
     layer.innerHTML = '<div class="dim" id="hDim"></div><div class="sheet" role="dialog" aria-label="이번 달 습관"><div class="sheet-h"><b>이번 달 습관</b><button class="pill" id="hDone">완료</button></div><div class="sheet-l">' +
-      '<p class="sdesc">습관을 등록하고 날짜를 정하면 달력에 자동으로 놓여요.</p><div id="hl"></div></div></div>';
+      '<p class="sdesc">습관을 등록하고 요일을 정하면 달력에 자동으로 놓여요.</p><div id="hl"></div></div></div>';
     $("#hDim").onclick = done;
     $("#hDone").onclick = () => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); done(); };
     const box = $("#hl", layer);
     const paint = (focusDraft) => {
-      box.innerHTML = list().map((h) => '<div class="hrow" data-h="' + h.id + '"><button data-hdel aria-label="' + esc(h.t) + ' 삭제">' + IC.minus + '</button><div class="tt"><b>' + esc(h.t) + "</b><span>" + preview(h.every) + "</span></div>" + stepHTML(h.every) + "</div>").join("") +
-        (draft ? '<div class="hrow draft"><span class="plusc">' + IC.plus + '</span><div class="tt"><input id="hNew" placeholder="습관 이름" maxlength="30" enterkeyhint="done" value="' + esc(draft.t) + '"><span>' + preview(draft.every) + "</span></div>" + stepHTML(draft.every) + "</div>"
+      box.innerHTML = list().map((h) => '<div class="hrow" data-h="' + h.id + '"><div class="hline"><button data-hdel aria-label="' + esc(h.t) + ' 삭제">' + IC.minus + '</button><div class="tt"><b>' + esc(h.t) + "</b></div>" + daysHTML(h) + "</div>" + chipsHTML(h) + "</div>").join("") +
+        (draft ? '<div class="hrow draft"><div class="hline"><span class="plusc">' + IC.plus + '</span><div class="tt"><input id="hNew" placeholder="습관 이름" maxlength="30" enterkeyhint="done" value="' + esc(draft.t) + '"></div>' + daysHTML(draft) + "</div>" + chipsHTML(draft) + "</div>"
           : '<button class="sheet-r addr" id="hAdd"><span class="plusc">' + IC.plus + '</span><span class="nm">습관 추가</span></button>');
       $$(".hrow[data-h]", box).forEach((r) => {
         const h = list().find((x) => x.id === r.dataset.h);
-        const upd = () => { $(".step span", r).textContent = everyLabel(h.every); $(".tt span", r).textContent = preview(h.every); $("[data-hm]", r).disabled = h.every <= 1; $("[data-hp]", r).disabled = h.every >= 15; save(); haptic(); };
-        $("[data-hm]", r).onclick = () => { h.every = Math.max(1, h.every - 1); upd(); };
-        $("[data-hp]", r).onclick = () => { h.every = Math.min(15, h.every + 1); upd(); };
+        r.addEventListener("click", (e) => { const b = e.target.closest("[data-all],[data-wd]"); if (!b) return; flip(h, b); syncRow(r, h); save(); haptic(); });
         $("[data-hdel]", r).onclick = () => {
           // 분류 삭제처럼 확인 받고 지움 (체크해 둔 기록 수도 알려줌)
           const b = bucket(c.id);
@@ -943,25 +1000,19 @@
         };
       });
       const add = $("#hAdd", box);
-      if (add) add.onclick = () => { draft = { t: "", every: 1 }; paint(true); };
+      if (add) add.onclick = () => { draft = NEW(); paint(true); };
       const dr = $(".hrow.draft", box);
       if (dr) {
         const inp = $("#hNew", dr);
-        const upd = () => { $(".step span", dr).textContent = everyLabel(draft.every); $(".tt span", dr).textContent = preview(draft.every); $("[data-hm]", dr).disabled = draft.every <= 1; $("[data-hp]", dr).disabled = draft.every >= 15; };
-        // 간격 버튼을 눌러도 키보드가 내려가지 않게
-        keepFocusTap($(".step", dr), (e) => {
-          const b = e.target.closest("button");
-          if (!b || b.disabled) return;
-          draft.every = b.hasAttribute("data-hm") ? Math.max(1, draft.every - 1) : Math.min(15, draft.every + 1);
-          upd();
-        });
+        // 요일·매일을 눌러도 키보드가 내려가지 않게
+        keepFocusTap(dr, (e) => { const b = e.target.closest("[data-all],[data-wd]"); if (!b) return; flip(draft, b); syncRow(dr, draft); haptic(); });
         let dead = false;
         const commit = (again) => {
           if (dead) return;
           dead = true;
           const v = inp.value.trim();
-          if (v) { list().push({ id: uid(), t: v, every: draft.every, start: 1 }); save(); haptic(); }
-          draft = again && v ? { t: "", every: 1 } : null;
+          if (v) { list().push({ id: uid(), t: v, days: draft.days.slice() }); save(); haptic(); }
+          draft = again && v ? NEW() : null;
           // 다른 버튼을 눌러 입력이 끝난 경우엔 그 누름이 먼저 처리되도록 조금 뒤에 다시 그림
           if (again) paint(!!v); else setTimeout(() => { if (box.isConnected) paint(); }, 150);
         };
@@ -972,7 +1023,7 @@
       }
     };
     // 아직 습관이 없으면 바로 이름 칸에 커서 (습관 추가를 안 눌러도 됨)
-    if (!list().length) { draft = { t: "", every: 1 }; paint(true); } else paint();
+    if (!list().length) { draft = NEW(); paint(true); } else paint();
   }
 
   // ============ 설정 (톱니바퀴) ============
@@ -984,19 +1035,22 @@
   bkFile.onchange = () => { importBackup(bkFile.files[0]); bkFile.value = ""; };
   function openSettings() {
     const c = cat();
-    const last = Sync.lastAt ? new Date(Sync.lastAt) : null;
-    const acc = Sync.user ? '<button class="grow" data-s="acc"><span>' + esc(Sync.user.email || "계정") + '<span class="sub">' + (last ? "동기화됨 · " + (last.getMonth() + 1) + "/" + last.getDate() + " " + pad2(last.getHours()) + ":" + pad2(last.getMinutes()) : "동기화 준비 중") + "</span></span><span class=\"chev\">" + IC.chevR + "</span></button>"
-      : '<button class="grow" data-s="acc"><span><b>로그인</b><span class="sub">로그인하면 앱을 지우거나 폰을 바꿔도 기록이 그대로예요</span></span><span class="chev">' + IC.chevR + "</span></button>";
+    const acc = Sync.user ? '<button class="grow" data-s="acc">로그아웃</button>'
+      : '<button class="grow" data-s="acc">로그인<span class="chev">' + IC.chevR + "</span></button>";
     layer.innerHTML = '<div class="dim" id="gDim"></div><div class="sheet" role="dialog" aria-label="설정"><div class="sheet-h"><b>설정</b></div><div class="sheet-l">' +
       '<div class="glist">' + acc + "</div>" +
       '<div class="glist"><button class="grow" data-s="out">백업 내보내기<span class="chev">' + IC.chevR + '</span></button><button class="grow" data-s="in">백업 불러오기<span class="chev">' + IC.chevR + "</span></button></div>" +
       '<div class="glist"><button class="grow red" data-s="reset">' + String(UI.y).slice(-2) + "년 " + (UI.m + 1) + "월 " + esc(c.name) + " 내역 초기화</button></div></div></div>";
     const close = () => { layer.innerHTML = ""; };
     $("#gDim").onclick = close;
-    $('[data-s="acc"]', layer).onclick = () => { close(); openAccount(); };
+    $('[data-s="acc"]', layer).onclick = () => { close(); if (Sync.user) askLogout(); else openAccount(); };
     $('[data-s="out"]', layer).onclick = () => { close(); exportBackup(); };
     $('[data-s="in"]', layer).onclick = () => { close(); bkFile.click(); };
     $('[data-s="reset"]', layer).onclick = () => { close(); askReset(); };
+  }
+
+  function askLogout() {
+    dialog("<b>" + esc(Sync.user.email || "") + "</b>에서 로그아웃할까요?<br>이 폰에서는 기록이 안 보이고, 다시 로그인하면 그대로 돌아와요.", "로그아웃", async () => { await Sync.logout(); openAccount(true, true); }, null, "취소");
   }
 
   // 보고 있는 달의 지금 분류 내역 모두 지우기
@@ -1007,6 +1061,18 @@
     const keys = Object.keys(b).filter((k) => k.indexOf(pre) === 0);
     const rk = Object.keys(rates(c.id)).filter((k) => k.indexOf(pre) === 0);
     const n = keys.reduce((sum, k) => sum + (Array.isArray(b[k]) ? b[k].length : b[k] !== "" && b[k] != null ? 1 : 0), 0);
+    // 습관은 체크한 기록뿐 아니라 그달에 등록한 습관 자체도 내역으로 셈
+    if (c.type === "habit") {
+      const hm = S.habit[c.id] || {}, K = ymKey(UI.y, UI.m), hn = (hm[K] || []).length;
+      if (!hn && !n) { toast(String(UI.y).slice(-2) + "년 " + (UI.m + 1) + "월에는 지울 습관 내역이 없어요"); return; }
+      dialog(String(UI.y).slice(-2) + "년 " + (UI.m + 1) + "월의 <b>습관 " + hn + "개</b>" + (n ? "와 체크 기록 " + n + "개를" : "를") + " 모두 삭제하시겠어요?", "삭제", () => {
+        keys.forEach((k) => delete b[k]);
+        delete hm[K];
+        save();
+        refresh();
+      });
+      return;
+    }
     if (!n && !rk.length) { toast(String(UI.y).slice(-2) + "년 " + (UI.m + 1) + "월에는 지울 " + c.name + " 내역이 없어요"); return; }
     dialog(String(UI.y).slice(-2) + "년 " + (UI.m + 1) + "월의 <b>" + esc(c.name) + " " + n + "개</b> 내역을 모두 삭제하시겠어요?", "삭제", () => {
       keys.forEach((k) => delete b[k]);
@@ -1068,9 +1134,16 @@
     async pull() {
       if (!this.user) return;
       try {
+        const meta = (await DB.get("sync")) || {};
+        // 먼저 저장 시각만 확인하고, 계정 쪽이 더 새로울 때만 전체 기록을 받음 (데이터 사용량 절약)
+        if (meta.user === this.user.id && !this.pending) {
+          const h = await this.sb.from("todo_state").select("updated_at").eq("user_id", this.user.id).maybeSingle();
+          if (h.error) throw h.error;
+          const at = h.data ? new Date(h.data.updated_at).getTime() : 0;
+          if (h.data && at === (S.updatedAt || 0)) { this.lastAt = Date.now(); DB.set("sync", this.meta()); return; }
+        }
         const { data, error } = await this.sb.from("todo_state").select("data, updated_at").eq("user_id", this.user.id).maybeSingle();
         if (error) throw error;
-        const meta = (await DB.get("sync")) || {};
         const remote = data && data.data;
         const remoteAt = data ? new Date(data.updated_at).getTime() : 0;
         const localAt = S.updatedAt || 0;
@@ -1124,6 +1197,8 @@
       try { await this.sb.auth.signOut({ scope: "local" }); } catch (e) {}
       this.user = null;
       DB.set("sync", { email: this.email });
+      wipeLocal();
+      UI.locked = true;
       updateGear();
     },
   };
@@ -1141,24 +1216,29 @@
   window.addEventListener("online", () => { if (Sync.pending) Sync.push(); });
 
   // 계정: 로그인 전엔 시작 화면(이메일로 시작 / 게스트로 시작), 로그인 후엔 계정 정보
-  function openAccount(first) {
+  function openAccount(first, lockedStart) {
     const el = openPush('<div class="pnav"><div class="bar"><button class="back" id="acBack" aria-label="뒤로">' + IC.back + '</button><b id="acTitle"></b><span style="width:40px"></span></div></div><div id="acc"></div>');
     let mode = "start";
     let email = Sync.email || "";
     const box = $("#acc", el);
-    const back = () => { if (mode === "email" && !Sync.user) { mode = "start"; draw(); } else { DB.set("onboarded", true); closePush(); } };
+    const back = () => {
+      if (mode === "email" && !Sync.user) { mode = "start"; draw(); }
+      else if (UI.locked && !Sync.user) return; // 로그인 전 잠긴 상태에선 시작 화면을 닫지 않음
+      else { DB.set("onboarded", true); closePush(); }
+    };
     pushBack = back;
     $("#acBack", el).onclick = back;
     let btn = null;
     const setBtn = (label, fn, offMsg) => { $$(".bottombtn").forEach((x) => x.remove()); btn = label ? bottomBtn(label, fn, offMsg) : null; return btn; };
     const draw = () => {
       $("#acTitle", el).textContent = Sync.user ? "계정" : mode === "email" ? "이메일로 시작" : "";
+      $("#acBack", el).style.visibility = UI.locked && !Sync.user && mode === "start" ? "hidden" : "";
       if (Sync.user) {
         const last = Sync.lastAt ? new Date(Sync.lastAt) : null;
         box.innerHTML = '<div class="form"><div class="fsec"><div class="flabel">로그인한 계정</div><div class="finput"><span class="fval">' + esc(Sync.user.email || "") + "</span></div></div>" +
           '<div class="fsec"><div class="flabel">동기화</div><div class="note">' + (last ? "마지막 동기화 " + (last.getMonth() + 1) + "월 " + last.getDate() + "일 " + pad2(last.getHours()) + ":" + pad2(last.getMinutes()) : "아직 동기화 전이에요") + '</div><div class="note">입력할 때마다 자동으로 저장돼요. <button class="link" id="syncNow">지금 동기화</button></div></div></div>';
         $("#syncNow", el).onclick = async () => { await Sync.pull(); await Sync.push(); draw(); toast("동기화했어요"); };
-        setBtn("로그아웃", () => dialog("<b>" + esc(Sync.user.email || "") + "</b>에서 로그아웃할까요?<br>이 폰의 기록은 그대로 남아요.", "로그아웃", async () => { await Sync.logout(); mode = "start"; draw(); }));
+        setBtn("로그아웃", () => dialog("<b>" + esc(Sync.user.email || "") + "</b>에서 로그아웃할까요?<br>이 폰에서는 기록이 안 보이고, 다시 로그인하면 그대로 돌아와요.", "로그아웃", async () => { await Sync.logout(); mode = "start"; draw(); }));
         return;
       }
       if (mode === "start") {
@@ -1166,7 +1246,12 @@
           '<div class="onb-btns"><button class="sbtn" id="goEmail">' + SV(20, 20, '<rect x="2.5" y="4.5" width="15" height="11" rx="2.5" ' + ST + ' stroke-width="1.6"/><path d="M3.5 6l6.5 4.8L16.5 6" ' + ST + ' stroke-width="1.6"/>') + '이메일로 시작</button><button class="link" id="goGuest">게스트로 시작</button></div>';
         setBtn(null);
         $("#goEmail", el).onclick = () => { if (!Sync.ready) { toast("지금은 로그인을 쓸 수 없어요"); return; } mode = "email"; draw(); };
-        $("#goGuest", el).onclick = () => { DB.set("onboarded", true); closePush(); if (first) toast("이 폰에만 저장돼요. 설정에서 언제든 로그인할 수 있어요"); };
+        $("#goGuest", el).onclick = () => {
+          DB.set("onboarded", true);
+          if (UI.locked) { DB.set("sync", {}); Sync.email = ""; UI.locked = false; wipeLocal(); } // 계정 기록은 숨긴 채 빈 상태로 시작
+          closePush();
+          if (first) toast("이 폰에만 저장돼요. 설정에서 언제든 로그인할 수 있어요");
+        };
         return;
       }
       box.innerHTML = '<div class="form"><div class="intro">처음이면 이 이메일로 새로 만들고, 이미 있으면 바로 로그인돼요.</div>' +
@@ -1181,7 +1266,7 @@
         if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
         btn.classList.add("off"); btn.textContent = "확인 중…";
         const idle = () => { if (btn) { btn.classList.toggle("off", !valid()); btn.textContent = "계속"; } };
-        try { await Sync.login(email, pw); DB.set("onboarded", true); toast("로그인했어요"); draw(); return; }
+        try { UI.locked = false; await Sync.login(email, pw); DB.set("onboarded", true); toast("로그인했어요"); draw(); renderTodo(); renderMemo(); return; }
         catch (e) {
           const msg = String((e && e.message) || "");
           if (/confirm/i.test(msg)) { idle(); info("메일함에서 확인 링크를 먼저 눌러 주세요. 누른 뒤 다시 계속을 누르면 돼요."); return; }
@@ -1278,7 +1363,7 @@
       s.flags.order1 = true;
     }
     s.updatedAt = d.updatedAt || 0;
-    return s;
+    return compact(s);
   }
 
   // ============ MEMO ============
@@ -1589,10 +1674,49 @@
   window.addEventListener("pagehide", saveNow);
 
   // ============ 시작 ============
+  function unlock(saved) {
+    if (!UI.locked) return;
+    UI.locked = false;
+    if (saved && Array.isArray(saved.cats) && !hasContent(S)) { S = normalize(saved); saveNow(); }
+    UI.cat = S.cats[0].id;
+    renderTodo();
+    renderMemo();
+  }
+  // 화면에서만 숨김 (저장된 기록은 그대로, 다시 로그인하면 보임)
+  function wipeView() {
+    S = DEFAULT();
+    UI.cat = S.cats[0].id;
+    renderTodo();
+    renderMemo();
+  }
+  // 로그아웃하면 이 폰에 남은 기록도 지움 (계정에 그대로 있고, 다시 로그인하면 돌아옴)
+  function wipeLocal() {
+    S = DEFAULT();
+    saveNow();
+    UI.cat = S.cats[0].id;
+    renderTodo();
+    renderMemo();
+  }
+
+  // 이 폰에 저장된 로그인 정보가 있는지 바로 확인 (라이브러리를 기다리지 않아 첫 화면이 빠름)
+  function storedSession(uidWant) {
+    try {
+      const v = JSON.parse(localStorage.getItem("todo-auth") || "null");
+      const ss = v && (v.currentSession || v);
+      return !!(ss && ss.refresh_token && ss.user && (!uidWant || ss.user.id === uidWant));
+    } catch (e) { return false; }
+  }
+
   (async function init() {
+    const syncP = Sync.load(); // 로그인 라이브러리는 저장소 여는 동안 같이 불러옴
     await DB.open();
     const saved = await DB.get("state");
-    if (saved && Array.isArray(saved.cats)) { S = normalize(saved); saveNow(); }
+    const meta = (await DB.get("sync")) || {};
+    // 계정으로 쓰던 기록이면 로그인이 확인될 때까지 화면에 보여주지 않음 (저장된 로그인이 있으면 바로 보여줌)
+    const assumed = !!meta.user && storedSession(meta.user);
+    const locked = !!(meta.user || meta.email) && Sync.ready && !assumed;
+    UI.locked = locked;
+    if (saved && Array.isArray(saved.cats)) { if (!locked) { S = normalize(saved); saveNow(); } }
     else saveNow();
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     goToday();
@@ -1602,17 +1726,32 @@
     renderMemo();
     setTab(0, true);
     scheduleMidnight();
-    const meta = (await DB.get("sync")) || {};
     Sync.lastAt = meta.lastAt || 0;
     Sync.email = meta.email || "";
     const onboarded = await DB.get("onboarded");
-    Sync.load().then((ok) => {
+    syncP.then((ok) => {
       updateGear();
-      if (ok && Sync.user) Sync.pull();
-      else if (ok && meta.user) toast("로그인이 풀렸어요. 설정에서 다시 로그인해 주세요");
+      if (assumed && ok && !Sync.user) { UI.locked = true; wipeView(); openAccount(true, true); return; } // 로그인이 실제론 만료됨
+      if (ok && Sync.user) {
+        // 로그인 확인됨: 이 폰 기록을 보여주고 계정과 맞춤
+        if (locked) unlock(saved);
+        Sync.pull();
+      } else if (locked) openAccount(true, true); // 로그인 전엔 시작 화면만
       else if (ok && !onboarded && !meta.email && !pushEl) openAccount(true); // 처음 열었을 때 한 번
     });
-    if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+    if ("serviceWorker" in navigator && location.protocol === "https:") {
+      const hadCtrl = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+      // 새 버전을 받으면 한 번 새로 고침 (입력 중이면 앱을 내렸다가 다시 열 때)
+      let reloaded = false;
+      const reloadSoon = () => {
+        if (reloaded) return;
+        const busy = document.activeElement && document.activeElement.matches && document.activeElement.matches("input,textarea,.ed");
+        if (busy && !document.hidden) { document.addEventListener("visibilitychange", reloadSoon, { once: true }); return; }
+        reloaded = true; saveNow(); location.reload();
+      };
+      if (hadCtrl) navigator.serviceWorker.addEventListener("controllerchange", reloadSoon);
+    }
   })();
 
   // 테스트·검수용

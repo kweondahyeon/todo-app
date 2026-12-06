@@ -75,6 +75,12 @@ svg { display: block; flex: none; }
 .dates { margin-top: 20px; padding: 0 20px 6px; display: flex; flex-direction: column; gap: 8px; }
 .dh { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 4px; font-weight: 700; font-size: 12px; line-height: 14px; color: rgba(var(--ink-rgb),.8); text-align: center; }
 .cal { display: flex; flex-direction: column; gap: 4px; }
+.cal { transition: transform .2s cubic-bezier(.2,.8,.2,1), opacity .2s; }
+.cal.drag { transition: none; }
+.cal.in-r { animation: calR .24s cubic-bezier(.2,.8,.2,1); }
+.cal.in-l { animation: calL .24s cubic-bezier(.2,.8,.2,1); }
+@keyframes calR { from { transform: translateX(28px); opacity: .3; } }
+@keyframes calL { from { transform: translateX(-28px); opacity: .3; } }
 .wk { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 4px; }
 .day { position: relative; text-align: left; height: 64px; border-radius: 12px; border: 1px solid rgba(var(--ink-rgb),.1); padding: 4px 6px 6px; display: flex; flex-direction: column; gap: 2px; overflow: hidden; min-width: 0; color: var(--ink); }
 .day.blank { border-color: transparent; }
@@ -232,7 +238,13 @@ svg { display: block; flex: none; }
 
 /* 습관 설정 */
 .hlist { padding: 0 20px; }
-.hrow { min-height: 72px; padding: 14px 0; display: flex; align-items: center; gap: 12px; box-shadow: inset 0 -0.5px 0 rgba(var(--ink-rgb),.12); }
+.hrow { padding: 16px 0; box-shadow: inset 0 -0.5px 0 rgba(var(--ink-rgb),.12); }
+.hline { display: flex; align-items: center; gap: 12px; min-height: 28px; }
+.hall { flex: none; display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 2px 0 8px; font-weight: 700; font-size: 15px; color: var(--ink); }
+.wds { display: flex; gap: 6px; margin: 12px 0 0 36px; }
+.wd { flex: 1 1 0; height: 32px; border-radius: 100px; box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb),.1); font-size: 14px; font-weight: 600; color: var(--ink); display: flex; align-items: center; justify-content: center; }
+.wd.on { background: var(--ink); color: var(--bg); box-shadow: none; }
+.hold { margin: 8px 0 0 36px; font-size: 12px; line-height: 16px; color: rgba(var(--ink-rgb),.5); }
 .hrow .tt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .hrow .tt b { font-weight: 400; font-size: 16px; line-height: 19px; }
 .hrow .tt span { font-size: 12px; line-height: 14px; color: rgba(var(--ink-rgb),.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

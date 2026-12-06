@@ -1,15 +1,24 @@
-// 오프라인용 캐시. 앱을 고치면 VERSION만 올리면 됩니다.
-const VERSION = "todo-v6";
+// 오프라인·빠른 시작용 캐시. 앱을 고치면 VERSION만 올리면 됩니다.
+const VERSION = "todo-v9";
 const FILES = ["./", "index.html", "app.css", "app.js", "config.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
-self.addEventListener("install", (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES))); self.skipWaiting(); });
+const LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" }))).then(() => c.add(LIB).catch(() => {}))));
+  self.skipWaiting();
+});
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.indexOf("todo-") === 0 && k !== VERSION).map((k) => caches.delete(k))))); self.clients.claim(); });
-// 앱 파일 · supabase 라이브러리 · 제목 글꼴만 캐시 (동기화 요청은 건드리지 않음)
+// 앱 파일과 로그인 라이브러리는 폰에 저장된 것을 바로 씀 (인터넷을 기다리지 않음)
+// 새 버전은 sw.js가 바뀌면 받아 두고, 앱이 알아서 한 번 새로 고침
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET") return;
-  if (u.origin !== location.origin && u.host !== "cdn.jsdelivr.net" && u.host !== "fonts.googleapis.com" && u.host !== "fonts.gstatic.com") return;
+  if (u.origin !== location.origin && u.host !== "cdn.jsdelivr.net") return;
+  const isPage = e.request.mode === "navigate";
   e.respondWith(
-    fetch(e.request).then((r) => { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); return r; })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("index.html")))
+    caches.open(VERSION).then((c) =>
+      c.match(isPage ? "index.html" : e.request, { ignoreSearch: true }).then((hit) =>
+        hit || fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => c.match("index.html"))
+      )
+    )
   );
 });
