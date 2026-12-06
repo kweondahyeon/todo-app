@@ -102,7 +102,7 @@
     v: 2,
     cats: [
       { id: "todo", name: "할일", type: "check", fixed: true },
-      { id: uid(), name: "일정", type: "event" },
+      { id: uid(), name: "약속", type: "event" },
       { id: uid(), name: "습관", type: "habit" },
       { id: uid(), name: "식단", type: "record" },
       { id: uid(), name: "몸무게", type: "number" },
@@ -111,7 +111,7 @@
     rate: {},
     habit: {},
     memo: { blocks: [] },
-    flags: { habitCat: true, order1: true, evCat: true, order2: true, order3: true },
+    flags: { habitCat: true, order1: true, evCat: true, order2: true, order3: true, name2: true },
   });
 
   let S = DEFAULT();
@@ -393,7 +393,7 @@
       list.innerHTML = arr.map((it) => rowHTML(c, it)).join("") +
         '<div class="rowwrap add dadd" data-act="dadd"><div class="row nocheck"><button class="mdd" data-mdd aria-haspopup="listbox"><span>' + meal + "</span>" + IC.chev + '</button><div class="txt ph">탭하여 입력</div></div>' +
         "</div>" +
-        '<div class="rateline"><b>' + (UI.sel === todayKey() ? "오늘" : "이날") + ' 식단은</b><div class="rate-b">' +
+        '<div class="rateline"><b>오늘 식단은</b><div class="rate-b">' +
         RATES.map((x) => '<button data-act="rate" data-r="' + x[0] + '" class="' + (r === x[0] ? "on" : "") + '" aria-pressed="' + (r === x[0]) + '" aria-label="' + x[1] + '">' + IC[x[0]](16) + "</button>").join("") + "</div></div>";
       return;
     }
@@ -436,7 +436,7 @@
     txt.replaceWith(wrap);
     const fit = () => {
       if (inp.tagName === "TEXTAREA") { inp.style.height = "0px"; inp.style.height = inp.scrollHeight + "px"; }
-      wrap.style.height = inp.offsetHeight * 0.9375 + "px";
+      wrap.style.height = inp.offsetHeight + "px";
     };
     fit();
     inp.addEventListener("input", fit);
@@ -858,7 +858,6 @@
       };
       const plus1 = (k) => { const d = parseKey(k); d.setDate(d.getDate() + 1); return key(d); };
       const acts = [{ label: "편집", fn: () => editItem(wrap) },
-        { label: "내일로 이동", fn: () => moveEv(plus1(K), plus1(E)) },
         { label: "날짜 변경", fn: () => pickRange(K, E, (s0, e0) => moveEv(s0, e0)) }];
       if (!wrap.dataset.es && items(c.id, UI.sel).length > 1) acts.push({ label: "순서 변경", fn: openReorder });
       acts.push({ label: "삭제", red: true, fn: () => confirmDel(it.t, josa(it.t) + " 삭제할까요?", () => { setItems(c.id, K, items(c.id, K).filter((x) => x.id !== id)); refresh(); }) });
@@ -868,7 +867,6 @@
     const it = items(c.id, UI.sel).find((x) => x.id === id);
     if (!it) return;
     const acts = [{ label: "편집", fn: () => editItem(wrap) }];
-    if (c.type === "check") acts.push({ label: "내일로 이동", fn: () => { const d = parseKey(UI.sel); d.setDate(d.getDate() + 1); moveItem(c, id, key(d)); } });
     if (c.type !== "record") acts.push({ label: "날짜 변경", fn: () => pickRange(UI.sel, UI.sel, (v) => moveItem(c, id, v), null, true) });
     if (items(c.id, UI.sel).length > 1) acts.push({ label: "순서 변경", fn: openReorder });
     acts.push({ label: "삭제", red: true, fn: () => confirmDel(it.t, josa(it.t) + " 삭제할까요?", () => { setItems(c.id, UI.sel, items(c.id, UI.sel).filter((x) => x.id !== id)); refresh(); }) });
@@ -939,7 +937,7 @@
     { t: "number", name: "숫자", desc: "몸무게처럼 하루에 숫자 하나를 적어요" },
     { t: "record", name: "식단", desc: "아침·점심·저녁·간식을 적고 평가해요" },
     { t: "habit", name: "습관", desc: "이번 달 습관을 정하면 요일대로 달력에 놓여요" },
-    { t: "event", name: "일정", desc: "공휴일이 보이고, 여러 날 일정도 적어요" },
+    { t: "event", name: "약속", desc: "공휴일이 보이고, 여러 날 약속도 적어요" },
   ];
   // 새 분류 고를 때 보여주는 달력 칸 미리보기 (1일 기준)
   function previewCell(t) {
@@ -1411,11 +1409,12 @@
         box.innerHTML = '<div class="form"><div class="fsec"><div class="flabel">로그인한 계정</div><div class="finput"><span class="fval">' + esc(Sync.user.email || "") + "</span></div></div>" +
           '<div class="fsec"><div class="flabel">동기화</div><div class="note">' + (last ? "마지막 동기화 " + (last.getMonth() + 1) + "월 " + last.getDate() + "일 " + pad2(last.getHours()) + ":" + pad2(last.getMinutes()) : "아직 동기화 전이에요") + '</div><div class="note">입력할 때마다 자동으로 저장돼요. <button class="link" id="syncNow">지금 동기화</button></div></div></div>';
         $("#syncNow", el).onclick = async () => { await Sync.pull(); await Sync.push(); draw(); toast("동기화했어요"); };
-        setBtn("로그아웃", () => dialog("<b>" + esc(Sync.user.email || "") + "</b>에서 로그아웃할까요?<br>이 폰에서는 기록이 안 보이고, 다시 로그인하면 그대로 돌아와요.", "로그아웃", async () => { await Sync.logout(); mode = "start"; draw(); }));
+        // 로그인 끝: '확인'을 누르면 닫고 달력으로 (로그아웃은 ⋯ 설정에서)
+        setBtn("확인", () => { DB.set("onboarded", true); closePush(); });
         return;
       }
       if (mode === "start") {
-        box.innerHTML = '<div class="onb"><img class="onb-ic" src="icons/icon-180.png" alt=""><b>Modu</b><p>로그인하면 기록이 계정에 저장돼요.<br>앱을 지우거나 폰을 바꿔도 그대로예요.</p></div>' +
+        box.innerHTML = '<div class="onb"><img class="onb-ic" src="icons/icon-180.png" alt=""><b>Modu</b><p>이메일로 시작 시 기록이 계정에 저장돼요.<br>앱을 지우거나 폰을 바꿔도 그대로예요.</p></div>' +
           '<div class="onb-btns"><button class="sbtn" id="goEmail">' + SV(20, 20, '<rect x="2.5" y="4.5" width="15" height="11" rx="2.5" ' + ST + ' stroke-width="1.6"/><path d="M3.5 6l6.5 4.8L16.5 6" ' + ST + ' stroke-width="1.6"/>') + '이메일로 시작</button><button class="link" id="goGuest">게스트로 시작</button></div>';
         setBtn(null);
         $("#goEmail", el).onclick = () => { if (!Sync.ready) { toast("지금은 로그인을 쓸 수 없어요"); return; } mode = "email"; draw(); };
@@ -1427,7 +1426,7 @@
         };
         return;
       }
-      box.innerHTML = '<div class="form"><div class="intro">처음이면 이 이메일로 새로 만들고, 이미 있으면 바로 로그인돼요.</div>' +
+      box.innerHTML = '<div class="form"><div class="intro">처음이라면 아래 이메일로 계정이 생성되며,<br>이미 계정이 있다면 로그인돼요.</div>' +
         '<div class="fsec"><div class="flabel">이메일</div><label class="finput"><input id="acEmail" type="email" inputmode="email" autocomplete="email" placeholder="이메일 주소" value="' + esc(email) + '"></label></div>' +
         '<div class="fsec"><div class="flabel">비밀번호</div><label class="finput"><input id="acPw" type="password" autocomplete="current-password" placeholder="6자 이상"></label></div>' +
         '<div class="links"><button class="link" id="acForgot">비밀번호를 잊었어요</button></div></div>';
@@ -1542,12 +1541,16 @@
     }
     // '약속' → '일정', 기본 순서 일정 → 할일 → 습관 → 식단 → 몸무게 (한 번만)
     if (!s.flags.order2) {
-      s.cats.forEach((c) => { if (c.type === "event" && c.name === "약속") c.name = "일정"; });
       const rank = (c) => (c.type === "event" ? 0 : c.fixed ? 1 : c.type === "habit" ? 2 : c.type === "record" ? 3 : c.type === "number" ? 4 : 9);
       s.cats = s.cats.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i).map((x) => x.c);
       s.flags.order2 = true;
     }
-    // 기본 순서 할일 → 일정 → 습관 → 식단 → 몸무게 (한 번만)
+    // 분류 이름 '일정' → '약속' (한 번만)
+    if (!s.flags.name2) {
+      s.cats.forEach((c) => { if (c.type === "event" && c.name === "일정") c.name = "약속"; });
+      s.flags.name2 = true;
+    }
+    // 기본 순서 할일 → 약속 → 습관 → 식단 → 몸무게 (한 번만)
     if (!s.flags.order3) {
       const rank = (c) => (c.fixed ? 0 : c.type === "event" ? 1 : c.type === "habit" ? 2 : c.type === "record" ? 3 : c.type === "number" ? 4 : 9);
       s.cats = s.cats.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i).map((x) => x.c);

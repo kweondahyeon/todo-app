@@ -123,11 +123,11 @@ svg { display: block; flex: none; }
 .cb .box { width: 21px; height: 28px; border-radius: 7px; box-shadow: inset 0 0 0 1.5px var(--ink); }
 .rowwrap.add .cb .box, .ed:empty ~ .x { box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb),.1); }
 .cb svg { margin: -8px -6px; }
-.txt { flex: 1; min-width: 0; padding: 13px 0; font-size: 15px; line-height: 18px; white-space: pre-wrap; word-break: break-word; }
+.txt { flex: 1; min-width: 0; padding: 12.5px 0; font-size: 16px; line-height: 19px; white-space: pre-wrap; word-break: break-word; }
 .txt.ph { color: rgba(var(--ink-rgb),.35); }
 .inwrap { flex: 1; min-width: 0; display: block; position: relative; }
-.row .inwrap textarea, .row .inwrap input { width: 106.667%; transform: scale(.9375); transform-origin: 0 0; padding: 13.867px 0; font-size: 16px; line-height: 19.2px; }
-.row textarea, .row input { flex: 1; min-width: 0; display: block; padding: 13px 0; font-size: 15px; line-height: 18px; resize: none; overflow: hidden; height: 44px; }
+.row .inwrap textarea, .row .inwrap input { width: 100%; padding: 12.5px 0; font-size: 16px; line-height: 19px; }
+.row textarea, .row input { flex: 1; min-width: 0; display: block; padding: 12.5px 0; font-size: 16px; line-height: 19px; resize: none; overflow: hidden; height: 44px; }
 .side { flex: none; padding: 13.5px 0 0 8px; font-size: 13px; line-height: 17px; color: rgba(var(--ink-rgb),.5); }
 .meal { width: 32px; flex: none; padding: 13.5px 0; font-weight: 700; font-size: 14px; line-height: 17px; }
 .row.nocheck .meal + .txt, .row.nocheck .meal + textarea, .row.nocheck .meal + input { margin-left: 8px; }
@@ -145,7 +145,7 @@ svg { display: block; flex: none; }
 
 /* 습관 비었을 때 */
 .empty { margin: 8px 20px 0; display: flex; flex-direction: column; gap: 10px; }
-.empty p { margin: 0 0 14px; font-weight: 700; font-size: 15px; line-height: 18px; }
+.empty p { margin: 0 0 14px; font-weight: 700; font-size: 16px; line-height: 19px; }
 
 /* ---------- 딤 · 팝업 ---------- */
 .dim { position: fixed; inset: 0; z-index: 50; background: var(--dim); animation: fade .16s ease-out; }
@@ -234,7 +234,7 @@ svg { display: block; flex: none; }
 .finput { height: 52px; margin: 0 20px; display: flex; align-items: center; box-shadow: inset 0 -1px 0 rgba(var(--ink-rgb),.12); }
 .finput:focus-within { box-shadow: inset 0 -1.5px 0 var(--ink); }
 .finput input { width: 100%; font-size: 17px; }
-.intro { padding: 0 20px; font-size: 15px; line-height: 22px; color: rgba(var(--ink-rgb),.5); word-break: keep-all; }
+.intro { padding: 0 20px; margin-top: 8px; font-size: 15px; line-height: 22px; color: var(--ink); word-break: keep-all; }
 .note { padding: 0 20px; font-size: 14px; line-height: 20px; color: rgba(var(--ink-rgb),.5); }
 .link { font-size: 14px; line-height: 20px; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 .links { padding: 0 20px; display: flex; gap: 20px; }
@@ -299,7 +299,7 @@ svg { display: block; flex: none; }
 .mpop button { height: 40px; padding: 0 12px; border-radius: 8px; text-align: left; font-size: 16px; }
 .mpop button.on { font-weight: 700; background: var(--soft); }
 .rateline { margin: 16px 0 0; height: 40px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; }
-.rateline b { font-weight: 700; font-size: 15px; line-height: 18px; }
+.rateline b { font-weight: 700; font-size: 16px; line-height: 19px; }
 .rateline .rate-b { display: flex; gap: 8px; }
 .rateline .rate-b button { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 100px; gap: 0; }
 .pvcell { width: 48px; height: 64px; flex: none; pointer-events: none; }
@@ -316,10 +316,10 @@ svg { display: block; flex: none; }
 .hlist, #hl .sheet-r.addr { background: none; }
 
 /* 식단: 끼니 사이 8px, 평가 위 구분선 */
-.list.rec .row { min-height: 35px; padding-top: 8px; padding-bottom: 8px; }
+.list.rec .row { min-height: 37px; padding-top: 9px; padding-bottom: 9px; }
 .list.rec .row.nocheck { padding-left: 20px; }
 .list.rec .txt, .list.rec .row textarea { padding: 0; min-height: 19px; }
-.list.rec .delbtn { top: 2px; height: 31px; border-radius: 10px; }
+.list.rec .delbtn { top: 3px; height: 31px; border-radius: 10px; }
 .rdiv { margin: 12px 20px; border: 0; height: 1px; background: rgba(var(--ink-rgb),.12); }
 .emo { font-size: 20px; line-height: 24px; width: 24px; text-align: center; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
 .cb .plusc { margin: 4px 0 0; }
@@ -364,12 +364,13 @@ svg { display: block; flex: none; }
 .ln:has(.ei) svg { margin-right: 0; }
 
 /* ---- 일정: 할일과 같은 목록, 체크박스 자리에 세로선 ---- */
-.cb.lnk { display: flex; align-items: center; width: 25px; }
-.cb.lnk i { display: block; width: 3px; height: 18px; border-radius: 2px; background: var(--ink); }
+.cb.lnk { display: flex; align-items: center; width: 15px; padding: 0 0 0 6px; }
+.list:not(.rec) .cb.lnk { padding: 0 0 0 6px; }
+.cb.lnk i { flex: none; display: block; width: 3px; height: 28px; border-radius: 2px; background: var(--ink); }
 .rowwrap.add .cb.lnk i { background: rgba(var(--ink-rgb),.1); }
 .row.withchip { flex-wrap: wrap; }
 .row.withchip .inwrap { flex: 1 1 calc(100% - 40px); }
-.dchip { margin: -4px 0 12px 25px; }
+.dchip { margin: -4px 0 12px 19px; }
 .dchip.open svg { transform: rotate(180deg); }
 .ln.hl { color: var(--red); }
 .ctrash { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: var(--gray2); flex: none; }
@@ -399,19 +400,12 @@ svg { display: block; flex: none; }
 .list:not(.rec) .row { min-height: 36px; }
 .list:not(.rec) .cb { height: 36px; padding: 4px 6px; }
 .list:not(.rec) .cb svg { margin: -8px -6px 0; }
-.list:not(.rec) .txt, .list:not(.rec) .row textarea, .list:not(.rec) .row input { padding: 9px 0; }
+.list:not(.rec) .txt, .list:not(.rec) .row textarea, .list:not(.rec) .row input { padding: 8.5px 0; }
 .list:not(.rec) .row textarea, .list:not(.rec) .row input { height: 36px; }
-.list:not(.rec) .row .inwrap textarea, .list:not(.rec) .row .inwrap input { padding: 9.6px 0; }
+.list:not(.rec) .row .inwrap textarea, .list:not(.rec) .row .inwrap input { padding: 8.5px 0; }
 .list:not(.rec) .side, .list:not(.rec) .diff { padding-top: 9.5px; }
 .list:not(.rec) .delbtn { top: 2px; height: 32px; border-radius: 10px; }
 .list:not(.rec) .dchip { margin-top: 0; margin-bottom: 8px; }
 .rowwrap.add .cb .ckoff { color: rgba(var(--ink-rgb),.1); }
 .rowwrap.add .cb .ckoff rect { stroke-width: 1; }
 /* 일정은 4px 더 촘촘하게 (32px) */
-.list.evlist .row { min-height: 32px; }
-.list.evlist .cb { height: 32px; padding: 0 6px; }
-.list.evlist .txt, .list.evlist .row textarea { padding: 7px 0; }
-.list.evlist .row textarea { height: 32px; }
-.list.evlist .row .inwrap textarea { padding: 7.467px 0; }
-.list.evlist .side { padding-top: 7.5px; }
-.list.evlist .delbtn { top: 2px; height: 28px; border-radius: 9px; }
