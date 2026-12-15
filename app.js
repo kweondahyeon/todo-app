@@ -1168,7 +1168,16 @@
       const K = kOf(wrap);
       const it = items(c.id, K).find((x) => x.id === id);
       if (!it) return;
+      const tmr = (k) => { const d = parseKey(k); d.setDate(d.getDate() + 1); return key(d); };
       const acts = [{ label: "편집", fn: () => openTaskInput(wrap, c, { it, K }) },
+        { label: "내일로 이동", fn: () => {
+          // 여러 날 일정은 기간 길이 그대로 하루씩 뒤로
+          const n = Object.assign({}, it);
+          if (n.e) n.e = tmr(n.e);
+          setItems(c.id, K, items(c.id, K).filter((x) => x.id !== id));
+          insertTask(c.id, tmr(K), n);
+          refresh(); haptic(); toast(longDate(tmr(K)) + "로 옮겼어요");
+        } },
         { label: "날짜 변경", fn: () => it.ev ? pickRange(K, it.e && it.e > K ? it.e : K, (s0, e0) => {
           const n = Object.assign({}, it); delete n.e; if (e0 > s0) n.e = e0;
           if (s0 === K) setItems(c.id, K, items(c.id, K).map((x) => (x.id === id ? n : x)));
@@ -1475,6 +1484,25 @@
           : '<button class="sheet-r addr" id="hAdd"><span class="plusc">' + IC.plus + '</span><span class="nm">습관 추가</span></button>');
       $$(".hrow[data-h]", box).forEach((r) => {
         const h = list().find((x) => x.id === r.dataset.h);
+        // 이름을 누르면 그 자리에서 이름 고치기
+        const tt = $(".tt", r);
+        tt.addEventListener("click", () => {
+          if ($("input", tt)) return;
+          tt.innerHTML = '<input class="hname" maxlength="30" enterkeyhint="done" value="' + esc(h.t) + '">';
+          const inp = $("input", tt);
+          let fin = false;
+          const end = () => {
+            if (fin) return; fin = true;
+            const v = inp.value.trim();
+            if (v && v !== h.t) { h.t = v; save(); haptic(); }
+            tt.innerHTML = "<b>" + esc(h.t) + "</b>";
+            const del = $("[data-hdel]", r); if (del) del.setAttribute("aria-label", h.t + " 삭제");
+          };
+          inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); inp.blur(); } });
+          inp.addEventListener("blur", end);
+          noPanSheet(box.closest(".sheet"), inp);
+          try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {}
+        });
         r.addEventListener("click", (e) => { const b = e.target.closest("[data-all],[data-wd]"); if (!b) return; flip(h, b); syncRow(r, h); save(); haptic(); });
         $("[data-hdel]", r).onclick = () => {
           // 분류 삭제처럼 확인 받고 지움 (체크해 둔 기록 수도 알려줌)
@@ -1982,8 +2010,26 @@
   // 각 줄 = <div class="blk 종류">, 종류: t 글 / b 구분점 / c 체크 / d 구분선
   // 체크박스·구분점은 그림(가상 요소)이라 글 선택에 끼어들지 않음
   const MDOC = () => $("#doc");
+  const D_INNER = '\u200B<span class="hr" contenteditable="false"></span>\u200B';
+  const dOk = (n) => n.childNodes.length === 3 && n.firstChild.nodeType === 3 && n.lastChild.nodeType === 3 && n.childNodes[1].className === "hr" && n.firstChild.data === "\u200B" && n.lastChild.data === "\u200B";
+  // 커서가 구분선 왼쪽인지
+  function dLeft(d, r) {
+    const sp = d.querySelector(".hr");
+    if (!sp) return false;
+    const pre = document.createRange(); pre.setStartBefore(sp);
+    return r.compareBoundaryPoints(Range.START_TO_START, pre) <= 0;
+  }
+  function caretD(d, right) {
+    const doc = MDOC();
+    if (document.activeElement !== doc) doc.focus({ preventScroll: true });
+    if (!dOk(d)) d.innerHTML = D_INNER;
+    const r = document.createRange();
+    if (right) r.setStart(d.lastChild, 1); else r.setStart(d.firstChild, 0);
+    r.collapse(true);
+    const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+  }
   function blkHTML(b) {
-    if (b.type === "d") return '<div class="blk d" data-id="' + b.id + '" contenteditable="false"><hr></div>';
+    if (b.type === "d") return '<div class="blk d" data-id="' + b.id + '">' + D_INNER + "</div>";
     return '<div class="blk ' + b.type + (b.type === "c" && b.done ? " done" : "") + '" data-id="' + b.id + '">' + (SAFE(b.html || "") || "<br>") + "</div>";
   }
   function renderMemo() {
@@ -2029,7 +2075,20 @@
       $$(":scope > div", n).forEach((inner) => { if (!inner.classList.contains("d")) { while (inner.firstChild) n.insertBefore(inner.firstChild, inner); inner.remove(); } });
       if (!n.dataset.id || seen[n.dataset.id]) n.dataset.id = uid();
       seen[n.dataset.id] = 1;
-      if (blkType(n) === "d") { n.contentEditable = "false"; if (!n.querySelector("hr")) n.innerHTML = "<hr>"; }
+      if (blkType(n) === "d") {
+        n.removeAttribute("contenteditable");
+        if (!dOk(n)) {
+          // 선 왼쪽에 들어간 글은 위 줄로, 오른쪽 글은 아래 줄로
+          const sp = n.querySelector(".hr");
+          const before = document.createRange(), after = document.createRange();
+          before.selectNodeContents(n); after.selectNodeContents(n);
+          if (sp) { before.setEndBefore(sp); after.setStartAfter(sp); }
+          const bt = before.toString().replace(/\u200B/g, ""), at = sp ? after.toString().replace(/\u200B/g, "") : "";
+          if (bt) { const t = document.createElement("div"); t.className = "blk t"; t.dataset.id = uid(); t.textContent = bt; n.before(t); }
+          if (at) { const t = document.createElement("div"); t.className = "blk t"; t.dataset.id = uid(); t.textContent = at; n.after(t); }
+          n.innerHTML = D_INNER;
+        }
+      }
       else if (!n.firstChild) n.appendChild(document.createElement("br"));
     });
     if (!doc.children.length) doc.innerHTML = '<div class="blk t" data-id="' + uid() + '"><br></div>';
@@ -2065,6 +2124,7 @@
     return out;
   }
   function caretTo(el, atEnd) {
+    if (el && el.classList && el.classList.contains("d")) return caretD(el, atEnd);
     const doc = MDOC();
     if (document.activeElement !== doc) doc.focus({ preventScroll: true });
     const r = document.createRange();
@@ -2076,7 +2136,7 @@
   function newBlk(type, after) {
     const el = document.createElement("div");
     el.className = "blk " + type; el.dataset.id = uid();
-    if (type === "d") { el.contentEditable = "false"; el.innerHTML = "<hr>"; } else el.innerHTML = "<br>";
+    el.innerHTML = type === "d" ? D_INNER : "<br>";
     if (after) after.after(el); else MDOC().appendChild(el);
     return el;
   }
@@ -2087,7 +2147,11 @@
     if (!s.isCollapsed) { document.execCommand("delete"); normalizeDoc(); }
     const r = s.getRangeAt(0);
     const blk = blkOf(r.startContainer);
-    if (!blk || blkType(blk) === "d") return null;
+    if (!blk) return null;
+    if (blkType(blk) === "d") {
+      if (dLeft(blk, r)) { const nb = newBlk("t"); blk.before(nb); caretD(blk, false); return nb; } // 선 왼쪽: 위에 빈 줄, 커서는 그대로
+      const nb = newBlk("t", blk); caretTo(nb, false); return nb; // 선 오른쪽: 아래 새 줄
+    }
     const type = blkType(blk);
     // 빈 체크·구분점 줄에서 엔터 → 글 줄로
     if ((type === "c" || type === "b") && !blk.textContent) { blk.className = "blk t"; return blk; }
@@ -2113,12 +2177,32 @@
     if (!s.rangeCount || !s.isCollapsed) return false;
     const r = s.getRangeAt(0);
     const blk = blkOf(r.startContainer);
+    if (blk && blkType(blk) === "d" && dLeft(blk, r)) {
+      // 선 왼쪽에서 지우기 → 일반 글처럼 윗줄을 지움 (빈 줄이면 그 줄을, 글이 있으면 끝 글자를)
+      const prev = blk.previousElementSibling;
+      if (!prev) return true;
+      if (blkType(prev) === "d") { caretD(prev, true); return true; }
+      if (!prev.textContent) { prev.remove(); caretD(blk, false); return true; }
+      caretTo(prev, true);
+      document.execCommand("delete");
+      return true;
+    }
+    if (blk && blkType(blk) === "d") {
+      // 선 오른쪽에서 지우기 → 구분선만 지움
+      const prev = blk.previousElementSibling, next = blk.nextElementSibling;
+      blk.remove();
+      if (prev && blkType(prev) !== "d") caretTo(prev, true);
+      else if (prev) caretTo(prev, true);
+      else if (next) caretTo(next, false);
+      else caretTo(newBlk("t"), false);
+      return true;
+    }
     if (!blk || !atBlockStart(blk, r)) return false;
     const type = blkType(blk);
     if (type === "c" || type === "b") { blk.className = "blk t"; caretTo(blk, false); return true; } // 체크·구분점 먼저 해제
     const prev = blk.previousElementSibling;
     if (!prev) { if (!blk.firstChild) blk.innerHTML = "<br>"; caretTo(blk, false); return true; }
-    if (blkType(prev) === "d") { prev.remove(); return true; }
+    if (blkType(prev) === "d") { caretTo(prev, true); return true; } // 바로 지우지 않고 구분선 오른쪽 끝으로 커서만
     // 앞 줄과 합침
     const mark = prev.lastChild && prev.lastChild.nodeName === "BR" ? prev.lastChild : null;
     if (mark) mark.remove();
@@ -2130,8 +2214,29 @@
     const rr = document.createRange(); rr.setStart(keep, 0); rr.collapse(true); s.removeAllRanges(); s.addRange(rr);
     return true;
   }
+  // 커서가 구분선 줄에 있을 때 글자를 치면, 먼저 바로 아래 새 줄로 커서를 옮김
+  function leaveDivider() {
+    const s = window.getSelection();
+    if (!s.rangeCount || !s.isCollapsed) return false;
+    const blk = blkOf(s.anchorNode);
+    if (!blk || blkType(blk) !== "d") return false;
+    if (dLeft(blk, s.getRangeAt(0))) { const pv = blk.previousElementSibling; let t = pv && blkType(pv) === "t" && !pv.textContent ? pv : null; if (!t) { t = newBlk("t"); blk.before(t); } caretTo(t, true); return true; }
+    const nx = blk.nextElementSibling;
+    caretTo(nx && blkType(nx) === "t" && !nx.textContent ? nx : newBlk("t", blk), false);
+    return true;
+  }
+  pMemo.addEventListener("compositionstart", leaveDivider);
+  pMemo.addEventListener("keydown", (e) => {
+    if (e.key && e.key.length === 1 && !e.metaKey && !e.ctrlKey) leaveDivider();
+  }, true);
   pMemo.addEventListener("beforeinput", (e) => {
     if (!e.target.closest || !e.target.closest("#doc")) return;
+    if ((e.inputType === "insertText" || e.inputType === "insertReplacementText") && leaveDivider()) {
+      e.preventDefault();
+      if (e.data) document.execCommand("insertText", false, e.data);
+      syncFromDOM();
+      return;
+    }
     if (e.inputType === "insertParagraph" || e.inputType === "insertLineBreak") {
       e.preventDefault(); splitAtCaret(); syncFromDOM(); updateTools();
     } else if (e.inputType === "deleteContentBackward") {
@@ -2178,12 +2283,12 @@
       const r0 = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
       // 커서가 줄 맨 앞(또는 빈 줄)이면 그 줄 위에, 아니면 그 줄 아래에 선만 넣음. 커서는 그대로
       const atStart = blkType(cur) !== "d" && (!cur.textContent || (r0 && r0.collapsed && blkOf(r0.startContainer) === cur && atBlockStart(cur, r0)));
-      if (atStart) cur.before(newBlk("d"));
-      else {
-        const d = newBlk("d", cur);
-        if (!d.nextElementSibling) newBlk("t", d); // 맨 끝이면 이어 쓸 줄 하나
-      }
-      if (r0) { sel.removeAllRanges(); sel.addRange(r0); }
+      // 커서는 새 구분선 오른쪽 끝으로 (거기서 지우면 바로 구분선이 지워짐)
+      let d;
+      if (blkType(cur) !== "d" && !cur.textContent) { cur.className = "blk d"; cur.innerHTML = "<br>"; d = cur; } // 빈 줄은 그 자리가 구분선이 됨
+      else if (atStart) { d = newBlk("d"); cur.before(d); }
+      else d = newBlk("d", cur);
+      caretTo(d, true);
       syncFromDOM(); updateTools();
       return;
     }
@@ -2238,10 +2343,10 @@
     let target = null;
     const dEl = e.target.closest && e.target.closest(".blk.d");
     if (dEl || !pt || !blkOf(pt.startContainer) || blkType(blkOf(pt.startContainer)) === "d") {
+      const pd = pt && blkOf(pt.startContainer);
       pt = null;
-      const kids = Array.from(doc.children).filter((x) => blkType(x) !== "d");
-      if (dEl) { let n = dEl.nextElementSibling; while (n && blkType(n) === "d") n = n.nextElementSibling; target = n || newBlk("t", doc.lastElementChild); }
-      else target = kids.find((x) => x.getBoundingClientRect().bottom > m.y) || kids[kids.length - 1] || newBlk("t");
+      if (dEl || (pd && blkType(pd) === "d")) target = dEl || pd;
+      else { const kids = Array.from(doc.children); target = kids.find((x) => x.getBoundingClientRect().bottom > m.y) || kids[kids.length - 1] || newBlk("t"); }
     }
     e.preventDefault();
     const lineEl = target || (pt && blkOf(pt.startContainer));
@@ -2257,8 +2362,16 @@
     } else doc.focus({ preventScroll: true });
     const s = window.getSelection();
     if (pt && doc.contains(pt.startContainer)) { s.removeAllRanges(); s.addRange(pt); }
-    else caretTo(target || doc.lastElementChild, !dEl);
+    else if (target && blkType(target) === "d") { const rr = target.getBoundingClientRect(); caretD(target, m.x > rr.left + rr.width / 2); }
+    else caretTo(target || doc.lastElementChild, true);
   }, { passive: false });
+  // 키보드가 열린 상태에서 구분선을 눌러도 누른 쪽에 커서
+  pMemo.addEventListener("click", (e) => {
+    const d = e.target.closest && e.target.closest("#doc > .blk.d");
+    if (!d) return;
+    const rr = d.getBoundingClientRect();
+    caretD(d, e.clientX > rr.left + rr.width / 2);
+  });
   pMemo.addEventListener("mousedown", (e) => { const cz = inCheckZone(e, e.clientX); if (cz) { e.preventDefault(); toggleCheck(cz); } });
   // 편집 영역 밖 빈 곳을 누르면 마지막 줄 끝으로
   pMemo.addEventListener("click", (e) => {

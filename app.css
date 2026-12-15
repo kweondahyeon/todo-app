@@ -568,3 +568,13 @@ input, textarea, [contenteditable] { caret-color: var(--ink); }
 .mdoc { margin-top: 12px; }
 /* 구분선: 빈 줄처럼 보이지 않게 얇은 간격 */
 .mdoc .blk.d { padding: 9px 20px; min-height: 0; }
+/* 구분선 줄: 커서가 들어갈 수 있고, 커서는 선 오른쪽 끝에 */
+.mdoc .blk.d { padding: 0 20px; min-height: 19px; height: 19px; line-height: 19px; text-align: right; color: transparent; caret-color: var(--ink); overflow: hidden; }
+.mdoc .blk.d::before { content: ""; position: absolute; left: 20px; right: 20px; top: 9px; height: 1px; background: rgba(var(--ink-rgb),.12); pointer-events: none; }
+.mdoc .blk.d hr { display: none; }
+/* 습관 이름 고치기 */
+.hrow .tt .hname { width: 100%; font-size: 16px; line-height: 19px; height: 19px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font-weight: 400; }
+/* 구분선: 선 왼쪽·오른쪽 모두 커서 가능 */
+.mdoc .blk.d { text-align: left; color: var(--ink); white-space: nowrap; }
+.mdoc .blk.d::before { display: none; }
+.mdoc .blk.d .hr { display: inline-block; vertical-align: top; width: calc(100% - 3px); height: 19px; background: linear-gradient(rgba(var(--ink-rgb),.12), rgba(var(--ink-rgb),.12)) center / 100% 1px no-repeat; -webkit-user-select: none; user-select: none; }
