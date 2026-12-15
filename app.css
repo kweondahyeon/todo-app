@@ -573,8 +573,18 @@ input, textarea, [contenteditable] { caret-color: var(--ink); }
 .mdoc .blk.d::before { content: ""; position: absolute; left: 20px; right: 20px; top: 9px; height: 1px; background: rgba(var(--ink-rgb),.12); pointer-events: none; }
 .mdoc .blk.d hr { display: none; }
 /* 습관 이름 고치기 */
-.hrow .tt .hname { width: 100%; font-size: 16px; line-height: 19px; height: 19px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font-weight: 400; }
+.hrow .tt .hnmin { width: 100%; font-size: 16px; line-height: 19px; height: 19px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font-weight: 400; }
 /* 구분선: 선 왼쪽·오른쪽 모두 커서 가능 */
 .mdoc .blk.d { text-align: left; color: var(--ink); white-space: nowrap; }
 .mdoc .blk.d::before { display: none; }
 .mdoc .blk.d .hr { display: inline-block; vertical-align: top; width: calc(100% - 3px); height: 19px; background: linear-gradient(rgba(var(--ink-rgb),.12), rgba(var(--ink-rgb),.12)) center / 100% 1px no-repeat; -webkit-user-select: none; user-select: none; }
+
+/* 습관 이름 고칠 때 글꼴·자간이 그대로 */
+.hrow .tt .hnmin { font: inherit; font-family: var(--font); font-size: 16px; line-height: 19px; letter-spacing: normal; font-weight: 400; -webkit-appearance: none; appearance: none; border-radius: 0; margin: 0; }
+/* 자동 완성된 이메일·비밀번호 칸의 노란 배경 없앰 */
+input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus, input:autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--bg) inset !important; box-shadow: 0 0 0 1000px var(--bg) inset !important;
+  -webkit-text-fill-color: var(--ink) !important; caret-color: var(--ink); transition: background-color 9999s ease-out 0s;
+}
+/* 아래 버튼 뒤 흰 그라데이션: 버튼 위로 20px 더 */
+.bfade { position: fixed; z-index: 40; left: 0; right: 0; bottom: var(--kb); height: calc(24px + var(--bot) + 56px + 20px); background: linear-gradient(to bottom, rgba(var(--bg-rgb, 255,255,255),0), var(--bg) 20px); pointer-events: none; transition: bottom .25s cubic-bezier(.2,.8,.2,1); }

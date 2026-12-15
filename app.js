@@ -504,9 +504,10 @@
   // 시트 안 입력칸: 키보드 자리에 시트를 미리 올려 두고 커서
   function noPanSheet(sh, inp) {
     if (coarse() && !kbOpen()) {
-      sh.style.transition = "none"; sh.style.bottom = kbGuess + "px"; sh.dataset.guess = "1"; sh.getBoundingClientRect();
+      const g = Math.min(Math.max(kbGuess, 250), window.innerHeight * 0.5);
+      sh.style.transition = "none"; sh.style.bottom = g + "px"; sh.style.maxHeight = "calc(100% - " + g + "px - var(--top) - 24px)"; sh.dataset.guess = "1"; sh.getBoundingClientRect();
       setTimeout(() => { sh.style.transition = ""; }, 30);
-      setTimeout(() => { if (sh.dataset.guess) { delete sh.dataset.guess; sh.style.bottom = ""; } }, 900);
+      setTimeout(() => { if (sh.dataset.guess) { delete sh.dataset.guess; sh.style.bottom = ""; sh.style.maxHeight = ""; } }, 900);
     }
     inp.focus({ preventScroll: true });
   }
@@ -1389,7 +1390,7 @@
   let pushEl = null, pushBack = null;
   function openPush(html, onBack) {
     if (pushEl) pushEl.remove();
-    $$(".bottombtn").forEach((b) => b.remove());
+    $$(".bottombtn, .bfade").forEach((b) => b.remove());
     pushEl = document.createElement("div");
     pushEl.className = "push";
     pushEl.innerHTML = html;
@@ -1415,7 +1416,7 @@
     if (!pushEl) return;
     const el = pushEl;
     pushEl = null;
-    $$(".bottombtn").forEach((b) => b.remove());
+    $$(".bottombtn, .bfade").forEach((b) => b.remove());
     el.remove();
   }
   const pnav = (title, back) => '<div class="pnav"><div class="bar"><button class="back" id="' + back + '" aria-label="뒤로">' + IC.back + "</button><b>" + title + '</b><span style="width:40px"></span></div></div>';
@@ -1424,6 +1425,10 @@
     btn.className = "bottombtn";
     btn.textContent = label;
     btn.onclick = () => { if (btn.classList.contains("off")) { if (offMsg) toast(typeof offMsg === "function" ? offMsg() : offMsg); return; } onClick(); };
+    // 버튼 뒤 흰 그라데이션 (버튼 위로 20px 더)
+    const fade = document.createElement("div");
+    fade.className = "bfade";
+    document.body.appendChild(fade);
     document.body.appendChild(btn);
     return btn;
   }
@@ -1488,7 +1493,7 @@
         const tt = $(".tt", r);
         tt.addEventListener("click", () => {
           if ($("input", tt)) return;
-          tt.innerHTML = '<input class="hname" maxlength="30" enterkeyhint="done" value="' + esc(h.t) + '">';
+          tt.innerHTML = '<input class="hnmin" maxlength="30" enterkeyhint="done" value="' + esc(h.t) + '">';
           const inp = $("input", tt);
           let fin = false;
           const end = () => {
@@ -1798,7 +1803,7 @@
     pushBack = back;
     $("#acBack", el).onclick = back;
     let btn = null;
-    const setBtn = (label, fn, offMsg) => { $$(".bottombtn").forEach((x) => x.remove()); btn = label ? bottomBtn(label, fn, offMsg) : null; return btn; };
+    const setBtn = (label, fn, offMsg) => { $$(".bottombtn, .bfade").forEach((x) => x.remove()); btn = label ? bottomBtn(label, fn, offMsg) : null; return btn; };
     const draw = () => {
       $("#acTitle", el).textContent = Sync.user ? "계정" : mode === "email" ? "이메일로 시작" : "";
       $("#acBack", el).style.visibility = UI.locked && !Sync.user && mode === "start" ? "hidden" : "";
@@ -2406,7 +2411,7 @@
     root.setProperty("--vvtop", top + "px");
     root.setProperty("--kb", Math.max(0, Math.round(window.innerHeight - h - top)) + "px");
     const kb = Math.max(0, Math.round(window.innerHeight - h - top));
-    if (kb > 150) { if (Math.abs(kb - kbGuess) > 4) { kbGuess = kb; try { localStorage.setItem("kbh", kb); } catch (e) {} } $$(".sheet[data-guess]").forEach((x) => { delete x.dataset.guess; x.style.bottom = ""; }); }
+    if (kb > 150) { if (Math.abs(kb - kbGuess) > 4) { kbGuess = kb; try { localStorage.setItem("kbh", kb); } catch (e) {} } $$(".sheet[data-guess]").forEach((x) => { delete x.dataset.guess; x.style.bottom = ""; x.style.maxHeight = ""; }); }
     if (lastVVH && h < lastVVH - 80) setTimeout(keepCaretVisible, 60);
     lastVVH = h;
   }
