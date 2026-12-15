@@ -1841,7 +1841,7 @@
         if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
         btn.classList.add("off"); btn.textContent = "확인 중…";
         const idle = () => { if (btn) { btn.classList.toggle("off", !valid()); btn.textContent = "계속"; } };
-        try { UI.locked = false; await Sync.login(email, pw); DB.set("onboarded", true); toast("로그인했어요"); draw(); renderTodo(); renderMemo(); return; }
+        try { UI.locked = false; await Sync.login(email, pw); DB.set("onboarded", true); closePush(); renderTodo(); renderMemo(); toast("로그인했어요"); return; } // 로그인하면 계정 화면 없이 바로 앱으로
         catch (e) {
           const msg = String((e && e.message) || "");
           if (/confirm/i.test(msg)) { idle(); info("메일함에서 확인 링크를 먼저 눌러 주세요. 누른 뒤 다시 계속을 누르면 돼요."); return; }
@@ -1851,7 +1851,7 @@
         try {
           const r = await Sync.signup(email, pw);
           idle();
-          if (r === "in") { DB.set("onboarded", true); toast("반가워요! 계정을 만들었어요"); draw(); }
+          if (r === "in") { DB.set("onboarded", true); closePush(); renderTodo(); renderMemo(); toast("반가워요! 계정을 만들었어요"); }
           else if (r === "exists") toast("비밀번호가 맞지 않아요");
           else info(email + " 로 확인 메일을 보냈어요. 링크를 누른 뒤 다시 계속을 눌러 주세요.");
         } catch (e2) { idle(); toast("비밀번호가 맞지 않아요"); }
@@ -2411,6 +2411,7 @@
     root.setProperty("--vvtop", top + "px");
     root.setProperty("--kb", Math.max(0, Math.round(window.innerHeight - h - top)) + "px");
     const kb = Math.max(0, Math.round(window.innerHeight - h - top));
+    document.documentElement.classList.toggle("kbon", kb > 80); // 키보드가 열려 있으면 아래 버튼을 키보드 바로 위로
     if (kb > 150) { if (Math.abs(kb - kbGuess) > 4) { kbGuess = kb; try { localStorage.setItem("kbh", kb); } catch (e) {} } $$(".sheet[data-guess]").forEach((x) => { delete x.dataset.guess; x.style.bottom = ""; x.style.maxHeight = ""; }); }
     if (lastVVH && h < lastVVH - 80) setTimeout(keepCaretVisible, 60);
     lastVVH = h;

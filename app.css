@@ -588,3 +588,6 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
 }
 /* 아래 버튼 뒤 흰 그라데이션: 버튼 위로 20px 더 */
 .bfade { position: fixed; z-index: 40; left: 0; right: 0; bottom: var(--kb); height: calc(24px + var(--bot) + 56px + 20px); background: linear-gradient(to bottom, rgba(var(--bg-rgb, 255,255,255),0), var(--bg) 20px); pointer-events: none; transition: bottom .25s cubic-bezier(.2,.8,.2,1); }
+/* 키보드가 열리면 아래 버튼은 키보드 바로 위 12px (홈 표시줄 여백은 빼고) */
+.kbon .bottombtn { bottom: calc(12px + var(--kb)); }
+.kbon .bfade { height: calc(12px + 56px + 20px); }
