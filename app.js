@@ -1851,7 +1851,7 @@
         try {
           const r = await Sync.signup(email, pw);
           idle();
-          if (r === "in") { DB.set("onboarded", true); closePush(); renderTodo(); renderMemo(); toast("반가워요! 계정을 만들었어요"); }
+          if (r === "in") { DB.set("onboarded", true); closePush(); renderTodo(); renderMemo(); toast("계정을 만들었어요"); }
           else if (r === "exists") toast("비밀번호가 맞지 않아요");
           else info(email + " 로 확인 메일을 보냈어요. 링크를 누른 뒤 다시 계속을 눌러 주세요.");
         } catch (e2) { idle(); toast("비밀번호가 맞지 않아요"); }
@@ -2207,7 +2207,12 @@
     if (type === "c" || type === "b") { blk.className = "blk t"; caretTo(blk, false); return true; } // 체크·구분점 먼저 해제
     const prev = blk.previousElementSibling;
     if (!prev) { if (!blk.firstChild) blk.innerHTML = "<br>"; caretTo(blk, false); return true; }
-    if (blkType(prev) === "d") { caretTo(prev, true); return true; } // 바로 지우지 않고 구분선 오른쪽 끝으로 커서만
+    if (blkType(prev) === "d") {
+      // 구분선 바로 아래 빈 줄이면 그 줄을 지우고, 글이 있는 줄이면 커서만 구분선 오른쪽 끝으로 (구분선은 아직 안 지움)
+      if (!blk.textContent) blk.remove();
+      caretTo(prev, true);
+      return true;
+    }
     // 앞 줄과 합침
     const mark = prev.lastChild && prev.lastChild.nodeName === "BR" ? prev.lastChild : null;
     if (mark) mark.remove();
